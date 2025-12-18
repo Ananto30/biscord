@@ -3,10 +3,7 @@
  * Fastify WebRTC Server with Socket.IO
  */
 
-import fastifyCookie from '@fastify/cookie';
-import fastifySession from '@fastify/session';
 import fastifyStatic from '@fastify/static';
-import { randomBytes } from 'crypto';
 import Fastify from 'fastify';
 import fastifySocketIO from 'fastify-socket.io';
 import path from 'path';
@@ -23,18 +20,6 @@ const __dirname = path.dirname(__filename);
 
 const fastify = Fastify({
     logger: true
-});
-
-// Register cookie plugin first (dependency of session)
-await fastify.register(fastifyCookie);
-
-// Register session plugin
-await fastify.register(fastifySession, {
-    secret: randomBytes(16).toString('hex'),
-    cookie: {
-        secure: false, // Set to true if using HTTPS
-        maxAge: 24 * 60 * 60 * 1000 // 24 hours
-    }
 });
 
 // Register static file serving

@@ -1,8 +1,9 @@
 services:
   biscord:
     build: .
+    image: biscord:latest
     ports:
-      - "3000:3000"
+      - "3001:3001"
     volumes:
       - ./rooms-data.json:/app/rooms-data.json
       - ./public:/app/public
