@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics Login</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        .loading-spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: rgba(255, 255, 255, 1);
+            animation: spin 0.6s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-neutral-950 text-neutral-100 min-h-screen flex items-center justify-center">
+    <div class="w-full max-w-md px-4">
+        <div class="border border-neutral-800 rounded-md bg-neutral-900 p-8">
+            <div class="text-center mb-8">
+                <h1 class="text-2xl font-bold text-neutral-100 mb-2">Analytics</h1>
+                <p class="text-sm text-neutral-500">Enter your credentials to access analytics</p>
+            </div>
+
+            <div id="message"></div>
+
+            <form id="login-form" onsubmit="handleLogin(event)">
+                <div class="mb-6">
+                    <label for="username" class="block mb-2 font-medium text-sm text-neutral-100">Username</label>
+                    <input type="text" id="username" name="username" placeholder="Enter username" required
+                        autocomplete="username"
+                        class="w-full px-3 py-2 border border-neutral-800 rounded-md text-sm bg-neutral-800 text-neutral-100 placeholder-neutral-600 transition-colors focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:ring-opacity-20 disabled:opacity-50 disabled:cursor-not-allowed">
+                </div>
+
+                <div class="mb-8">
+                    <label for="password" class="block mb-2 font-medium text-sm text-neutral-100">Password</label>
+                    <input type="password" id="password" name="password" placeholder="Enter password" required
+                        autocomplete="current-password"
+                        class="w-full px-3 py-2 border border-neutral-800 rounded-md text-sm bg-neutral-800 text-neutral-100 placeholder-neutral-600 transition-colors focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:ring-opacity-20 disabled:opacity-50 disabled:cursor-not-allowed">
+                </div>
+
+                <button type="submit"
+                    class="w-full h-9 px-4 border border-blue-600 rounded-md text-sm font-medium bg-blue-600 text-white cursor-pointer transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                    id="login-btn">
+                    Login
+                </button>
+            </form>
+
+            <p class="text-xs text-neutral-500 text-center mt-4">Username: <strong>admin</strong> | 3 attempts allowed
+                per hour</p>
+        </div>
+    </div>
+
+    <script>
+        const messageDiv = document.getElementById('message');
+        const form = document.getElementById('login-form');
+        const usernameInput = document.getElementById('username');
+        const passwordInput = document.getElementById('password');
+        const loginBtn = document.getElementById('login-btn');
+
+        function showMessage(text, type, subtext = '') {
+            const colorClasses = {
+                error: 'bg-red-500 bg-opacity-10 border-l-4 border-red-500 text-red-400',
+                warning: 'bg-amber-500 bg-opacity-10 border-l-4 border-amber-500 text-amber-400',
+                success: 'bg-green-500 bg-opacity-10 border-l-4 border-green-500 text-green-400'
+            };
+            messageDiv.innerHTML = `
+                <div class="p-4 rounded text-sm mb-6 ${colorClasses[type] || colorClasses.error}">
+                    <div class="font-semibold mb-1">${text}</div>
+                    ${subtext ? `<div class="text-xs opacity-90">${subtext}</div>` : ''}
+                </div>
+            `;
+            messageDiv.style.display = 'block';
+        }
+
+        function hideMessage() {
+            messageDiv.innerHTML = '';
+            messageDiv.style.display = 'none';
+        }
+
+        async function handleLogin(event) {
+            event.preventDefault();
+
+            const username = usernameInput.value.trim();
+            const password = passwordInput.value;
+
+            if (!username || !password) {
+                showMessage('Error', 'error', 'Please enter username and password');
+                return;
+            }
+
+            loginBtn.disabled = true;
+            loginBtn.innerHTML = '<span class="loading-spinner"></span> Logging in...';
+
+            try {
+                const response = await fetch('/api/analytics-login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ username, password }),
+                    credentials: 'include'
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    showMessage('Success!', 'success', 'Redirecting to analytics...');
+                    usernameInput.value = '';
+                    passwordInput.value = '';
+
+                    // Store token in localStorage
+                    if (data.token) {
+                        localStorage.setItem('authToken', data.token);
+
+                        // Verify token was stored
+                        const storedToken = localStorage.getItem('authToken');
+                    }
+
+                    // Wait a bit longer to ensure storage is synced
+                    setTimeout(() => {
+                        window.location.href = '/analytics';
+                    }, 1000);
+                } else if (response.status === 429) {
+                    // Rate limited
+                    showMessage(
+                        'Too Many Attempts',
+                        'error',
+                        `${data.message}`
+                    );
+                } else if (response.status === 401 || response.status === 400) {
+                    // Wrong credentials or missing fields
+                    const remaining = data.remaining || 0;
+                    showMessage(
+                        'Invalid Credentials',
+                        'warning',
+                        remaining > 0
+                            ? `${remaining} attempt${remaining !== 1 ? 's' : ''} remaining`
+                            : 'No attempts remaining. Try again later.'
+                    );
+                    usernameInput.value = '';
+                    passwordInput.value = '';
+                    usernameInput.focus();
+                } else {
+                    showMessage(
+                        'Error',
+                        'error',
+                        data.message || 'An error occurred. Please try again.'
+                    );
+                }
+            } catch (error) {
+                console.error('Login error:', error);
+                showMessage(
+                    'Error',
+                    'error',
+                    'Failed to connect. Please check your connection.'
+                );
+            } finally {
+                loginBtn.disabled = false;
+                loginBtn.innerHTML = 'Login';
+            }
+        }
+
+        // Focus on username input on page load
+        usernameInput.focus();
+
+        // Handle Enter key
+        form.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                handleLogin(e);
+            }
+        });
+    </script>
+</body>
+
+</html>

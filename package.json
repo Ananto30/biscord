@@ -1,0 +1,28 @@
+{
+    "name": "fastify-webrtc-voice-chat",
+    "version": "1.0.0",
+    "description": "WebRTC voice chat application with room support using Fastify and Socket.IO",
+    "main": "server.js",
+    "type": "module",
+    "scripts": {
+        "start": "node server.js",
+        "dev": "node --watch server.js"
+    },
+    "keywords": [
+        "fastify",
+        "webrtc",
+        "voice-chat",
+        "socket.io"
+    ],
+    "author": "",
+    "license": "MIT",
+    "dependencies": {
+        "@fastify/cookie": "^9.4.0",
+        "@fastify/session": "^10.8.1",
+        "@fastify/static": "^7.0.4",
+        "fastify": "^4.28.0",
+        "fastify-socket.io": "^5.1.0",
+        "nanoid": "^5.1.6",
+        "socket.io": "^4.7.5"
+    }
+}
