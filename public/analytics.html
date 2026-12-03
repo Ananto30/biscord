@@ -6,10 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#1a1626">
     <title>User Analytics</title>
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
     <link rel="preload" href="/public/fonts/fredoka-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/public/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/public/fonts/geist-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/public/admin.css">
     <link rel="stylesheet" href="/public/base.css">
     <style>
         .page {
@@ -28,10 +29,43 @@
             border-bottom: 2px solid var(--line);
         }
 
+        .page-header>div {
+            min-width: 0;
+        }
+
+        .page-header p {
+            margin-top: 0.25rem;
+            color: var(--text-muted);
+            text-wrap: pretty;
+        }
+
         .page h1,
         .page h2 {
             font-family: var(--font-display);
             font-weight: 600;
+        }
+
+        .page h1 {
+            font-size: 1.5rem;
+            line-height: 2rem;
+        }
+
+        .page h2 {
+            font-size: 1.125rem;
+            line-height: 1.75rem;
+        }
+
+        .page main {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            padding: 1rem;
+        }
+
+        .page section {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
         }
 
         .actions {
@@ -71,6 +105,14 @@
             width: 100%;
             font-size: 0.875rem;
             border-collapse: collapse;
+        }
+
+        .users-table {
+            min-width: 32rem;
+        }
+
+        .rooms-table {
+            min-width: 40rem;
         }
 
         .table-wrap th {
@@ -121,10 +163,9 @@
 <body>
     <div class="page">
         <header class="page-header">
-            <div class="min-w-0">
-                <h1 class="text-2xl">User Analytics</h1>
-                <p class="text-base mt-1 text-pretty" style="color:var(--text-muted)">Track and analyze user activity across your
-                    WebRTC network</p>
+            <div>
+                <h1>User Analytics</h1>
+                <p>Track and analyze user activity across your WebRTC network</p>
             </div>
             <div class="actions">
                 <button class="btn btn-sm btn-primary" onclick="loadData()">Refresh</button>
@@ -132,17 +173,17 @@
             </div>
         </header>
 
-        <main class="flex flex-col gap-6 p-4">
+        <main></main>
             <div class="scoreboard panel">
                 <div class="score">Users <b id="total-users">0</b></div>
                 <div class="score">Connections <b id="active-connections">0</b></div>
                 <div class="score">Rooms <b id="active-rooms">0</b></div>
             </div>
 
-            <section class="flex flex-col gap-3">
-                <h2 class="text-lg">User details</h2>
+            <section>
+</section>                <h2>User details</h2>
                 <div class="table-wrap panel">
-                    <table class="min-w-[32rem]">
+                    <table class="users-table"></table>
                         <thead>
                             <tr>
                                 <th>User ID</th>
@@ -159,10 +200,10 @@
                 </div>
             </section>
 
-            <section class="flex flex-col gap-3">
-                <h2 class="text-lg">Active rooms</h2>
+            <section>
+</section>                <h2>Active rooms</h2>
                 <div class="table-wrap panel">
-                    <table class="min-w-[40rem]">
+                    <table class="rooms-table">
                         <thead>
                             <tr>
                                 <th>Room ID</th>

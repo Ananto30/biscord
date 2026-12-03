@@ -27,7 +27,7 @@ const fastify = Fastify({
 });
 
 // Security headers. The room page needs nothing beyond its own files, so the default strict CSP applies.
-// The analytics pages use inline scripts and the Tailwind CDN, so only they get a relaxed policy.
+// The analytics pages use inline scripts, so only they get a relaxed policy.
 // HTTPS itself is the reverse proxy's job: forcing upgrades here would break plain-HTTP LAN and localhost installs,
 // and includeSubDomains would affect the operator's other sites.
 await fastify.register(fastifyHelmet, {

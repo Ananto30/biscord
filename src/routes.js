@@ -33,14 +33,14 @@ export function registerRoutes(fastify) {
         if (!analytics) return reply.code(404).send({ error: 'Not found' });
     };
 
-    // The analytics pages use inline scripts and load Tailwind from a CDN, so they get a looser CSP than the app
+    // The analytics pages use inline scripts, so they get a looser CSP than the app
     const analyticsPage = {
         preHandler: requireAnalytics,
         helmet: {
             contentSecurityPolicy: {
                 useDefaults: true,
                 directives: {
-                    'script-src': ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net'],
+                    'script-src': ["'self'", "'unsafe-inline'"],
                     'script-src-attr': ["'unsafe-inline'"],
                     'upgrade-insecure-requests': null
                 }

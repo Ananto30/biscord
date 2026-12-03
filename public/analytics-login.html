@@ -6,18 +6,66 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#1a1626">
     <title>Analytics Login</title>
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
     <link rel="preload" href="/public/fonts/fredoka-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/public/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/public/admin.css">
     <link rel="stylesheet" href="/public/base.css">
     <style>
+        body {
+            min-height: 100dvh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+
         .login {
             width: 100%;
             max-width: 26rem;
             padding: 2rem 1.5rem;
         }
 
+        .login-head {
+            margin-bottom: 2rem;
+            text-align: center;
+        }
+
+        .login-head h1 {
+            margin-bottom: 0.25rem;
+            font-family: var(--font-display);
+            font-size: 1.5rem;
+            line-height: 2rem;
+            font-weight: 600;
+        }
+
+        .login-head p {
+            color: var(--text-muted);
+            text-wrap: balance;
+        }
+
+        .login-foot {
+            margin-top: 1.5rem;
+            color: var(--text-muted);
+            font-size: 0.875rem;
+            line-height: 1.25rem;
+            text-align: center;
+        }
+
+        .form-row {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-row:last-of-type {
+            margin-bottom: 2rem;
+        }
+
+        .login .btn {
+            width: 100%;
+        }
+
         .login-logo {
+            display: block;
             width: 3rem;
             height: 3rem;
             margin: 0 auto 1rem;
@@ -85,38 +133,38 @@
     </style>
 </head>
 
-<body class="min-h-dvh flex items-center justify-center p-4">
+<body></body>
     <div class="login panel">
-        <div class="text-center mb-8">
+        <div class="login-head">
             <svg class="login-logo" viewBox="0 0 40 40" aria-hidden="true">
                 <rect x="9" y="16" width="4.5" height="8" rx="2.25" />
                 <rect x="16" y="10" width="4.5" height="20" rx="2.25" />
                 <rect x="23" y="13" width="4.5" height="14" rx="2.25" />
                 <rect x="30" y="17" width="2.5" height="6" rx="1.25" />
             </svg>
-            <h1 class="font-display text-2xl font-semibold mb-1">Analytics</h1>
-            <p class="text-base text-balance" style="color:var(--text-muted)">Enter your credentials to access analytics</p>
+            <h1>Analytics</h1>
+</h1>            <p>Enter your credentials to access analytics</p>
         </div>
 
         <div id="message"></div>
 
         <form id="login-form" onsubmit="handleLogin(event)">
-            <div class="mb-6">
+            <div class="form-row">
                 <label for="username">Username</label>
                 <input type="text" id="username" name="username" placeholder="Enter username" required
                     autocomplete="username" autocapitalize="none" spellcheck="false" class="field">
             </div>
 
-            <div class="mb-8">
+            <div class="form-row">
                 <label for="password">Password</label>
                 <input type="password" id="password" name="password" placeholder="Enter password" required
                     autocomplete="current-password" class="field">
             </div>
 
-            <button type="submit" class="btn btn-primary w-full" id="login-btn">Login</button>
+            <button type="submit" class="btn btn-primary" id="login-btn">Login</button>
         </form>
 
-        <p class="text-sm text-center mt-6" style="color:var(--text-muted)">3 attempts allowed per hour</p>
+        <p class="login-foot">3 attempts allowed per hour</p>
     </div>
 
     <script>

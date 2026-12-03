@@ -1,0 +1,28 @@
+/* Minimal reset shared by the analytics pages (room.css carries its own for the chat page) */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    line-height: 1.5;
+}
+
+body,
+h1,
+h2,
+p {
+    margin: 0;
+}
+
+button,
+input {
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+}
+
+::placeholder {
+    opacity: 1;
+}

@@ -1,6 +1,6 @@
 /* Room page: layout and room-specific pieces. Tokens, fonts and the key/well controls live in base.css. */
 
-/* ---------- Reset (this page does not load Tailwind) ---------- */
+/* ---------- Reset ---------- */
 *,
 *::before,
 *::after {
