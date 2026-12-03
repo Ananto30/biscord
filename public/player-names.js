@@ -1,5 +1,7 @@
-// Funny display names for other players, derived from their socket id so the
-// same player gets the same name in the roster and in chat.
+// Display names and animal icons for other players. The server gives each player a slot that is unique
+// within its room; the slot maps to a name and an animal here, so no two players in a room share a name.
+
+import { getSharedState } from './shared-state.js';
 
 const ADJECTIVES = [
     'Crazy', 'Tall', 'Sleepy', 'Grumpy', 'Sneaky', 'Dizzy', 'Fluffy', 'Wobbly', 'Giggly', 'Bouncy',
@@ -8,12 +10,10 @@ const ADJECTIVES = [
     'Quirky', 'Rowdy', 'Soggy', 'Thrifty', 'Turbo', 'Wiggly', 'Yodeling'
 ];
 
-const ANIMALS = [
-    'Rabbit', 'Elephant', 'Penguin', 'Walrus', 'Otter', 'Hamster', 'Llama', 'Narwhal', 'Platypus', 'Badger',
-    'Possum', 'Moose', 'Goose', 'Yak', 'Koala', 'Sloth', 'Raccoon', 'Hedgehog', 'Flamingo', 'Beaver',
-    'Capybara', 'Ferret', 'Tapir', 'Armadillo', 'Wombat', 'Gerbil', 'Panda', 'Mongoose', 'Axolotl', 'Pelican',
-    'Chinchilla', 'Bison', 'Meerkat', 'Lobster'
-];
+// Icon keys in room.html. Each slot pairs one adjective with one animal, so the pair repeats only after
+// ADJECTIVES.length * ANIMALS.length slots: that is the most players a room can hold with unique names.
+export const ANIMALS = ['cat', 'dog', 'fish', 'horse', 'pig', 'snail', 'mouse', 'deer', 'bat', 'butterfly', 'owl', 'penguin'];
+export const MAX_NAMED_PLAYERS = ADJECTIVES.length * ANIMALS.length;
 
 export function hashId(id) {
     let hash = 0;
@@ -21,9 +21,21 @@ export function hashId(id) {
     return hash;
 }
 
-export function playerName(id) {
-    const hash = hashId(id);
-    const adjective = ADJECTIVES[hash % ADJECTIVES.length];
-    const animal = ANIMALS[Math.floor(hash / ADJECTIVES.length) % ANIMALS.length];
-    return `${adjective} ${animal}`;
+export function animalForSlot(slot) {
+    return ANIMALS[Math.floor(slot / ADJECTIVES.length) % ANIMALS.length];
+}
+
+export function nameForSlot(slot) {
+    const animal = animalForSlot(slot);
+    return `${ADJECTIVES[slot % ADJECTIVES.length]} ${animal[0].toUpperCase()}${animal.slice(1)}`;
+}
+
+export function nameOf(id) {
+    const slot = getSharedState().playerSlots[id];
+    return slot === undefined ? 'Someone' : nameForSlot(slot);
+}
+
+export function animalOf(id) {
+    const slot = getSharedState().playerSlots[id];
+    return slot === undefined ? null : animalForSlot(slot);
 }

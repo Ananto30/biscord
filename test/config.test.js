@@ -80,4 +80,9 @@ describe('MAX_ROOM_SIZE', () => {
             assert.throws(() => loadConfig({ MAX_ROOM_SIZE: bad }), /MAX_ROOM_SIZE/, bad);
         }
     });
+
+    it('caps the room at the number of unique names', () => {
+        assert.equal(loadConfig({ MAX_ROOM_SIZE: '444' }).maxRoomSize, 444);
+        assert.throws(() => loadConfig({ MAX_ROOM_SIZE: '445' }), /MAX_ROOM_SIZE must be at most 444/);
+    });
 });

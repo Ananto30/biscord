@@ -124,6 +124,7 @@ function leaveRoom() {
 
     setState('isConnected', false);
     setState('mutedUsers', {});
+    setState('playerSlots', {});
     updateUI();
     updateParticipantsList();
 }

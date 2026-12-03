@@ -289,6 +289,12 @@ kbd {
     transition: box-shadow 150ms var(--ease-out);
 }
 
+.person-avatar .icon {
+    width: 0.9375rem;
+    height: 0.9375rem;
+    stroke-width: 2;
+}
+
 .person[data-speaking='true'] {
     background: color-mix(in oklab, var(--mint) 18%, var(--panel));
     color: var(--mint);

@@ -1,7 +1,7 @@
 // UI management and DOM interactions
 import { describeWebrtcDetails, gatherWebrtcDetails } from './connection-details.js';
 import { playMutedSound, playUnmutedSound } from './notifications.js';
-import { hashId, playerName } from './player-names.js';
+import { animalOf, hashId, nameOf } from './player-names.js';
 import { getSharedState, getState, setState } from './shared-state.js';
 
 let elements = null;
@@ -114,7 +114,7 @@ function directConnectionAlert() {
     return {
         title: 'Direct connection failed',
         text:
-            `Couldn't connect directly to ${failed.map(playerName).join(', ')}. Biscord only connects people straight ` +
+            `Couldn't connect directly to ${failed.map(nameOf).join(', ')}. Biscord only connects people straight ` +
             'to each other, with no relay server, so a firewall, VPN or Wi-Fi with client isolation can block it. ' +
             'Try a different network or turn off your VPN.'
     };
@@ -129,7 +129,13 @@ function peerStatus(id, pc) {
 
 // "You" plus your own funny name, so you can spot yourself in the roster and chat
 export function youLabel(id) {
-    return id ? `You (${playerName(id)})` : 'You';
+    return id ? `You (${nameOf(id)})` : 'You';
+}
+
+// The player's animal icon, or a placeholder letter until the server has sent their slot
+function avatarFor(id) {
+    const animal = animalOf(id);
+    return animal ? icon(animal) : '?';
 }
 
 export function updateParticipantsList() {
@@ -150,12 +156,12 @@ export function updateParticipantsList() {
     }
 
     participantsList.innerHTML =
-        participantRow({ label: youLabel(socket?.id), avatar: 'Y', isSpeaking: speakingUsers.self, isMuted }) +
+        participantRow({ label: youLabel(socket?.id), avatar: avatarFor(socket?.id), isSpeaking: speakingUsers.self, isMuted }) +
         peerIds
             .map((id) =>
                 participantRow({
-                    label: playerName(id),
-                    avatar: id.substring(0, 2),
+                    label: nameOf(id),
+                    avatar: avatarFor(id),
                     isSpeaking: speakingUsers[id],
                     isMuted: mutedUsers[id],
                     hue: playerHue(id),

@@ -26,11 +26,16 @@ export function getRoomSockets(roomId) {
     const room = roomsCache.get(roomId);
     if (!room) return [];
 
+    // A user can hold sockets in other rooms too, so only keep this room's sockets
     const socketIds = [];
     room.userIds.forEach(userId => {
         const sockets = userSocketsCache.get(userId);
         if (sockets) {
-            socketIds.push(...Array.from(sockets));
+            sockets.forEach(socketId => {
+                if (socketRoomCache.get(socketId) === roomId) {
+                    socketIds.push(socketId);
+                }
+            });
         }
     });
 

@@ -17,7 +17,8 @@ const state = {
     unsupportedReason: null, // set when this browser can't do direct voice chat at all
     voiceActivityDetectors: {}, // keyed by peer id, or 'self'
     speakingUsers: {},
-    mutedUsers: {} // peers who muted their mic, keyed by peer id
+    mutedUsers: {}, // peers who muted their mic, keyed by peer id
+    playerSlots: {} // server-assigned slot per socket id in the current room, unique within the room
 };
 
 export function getSharedState() {

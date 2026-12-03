@@ -9,6 +9,10 @@ const MIN_JWT_SECRET_LENGTH = 32;
 // Every participant connects to every other one directly (full mesh), so cost grows quickly with room size
 export const DEFAULT_MAX_ROOM_SIZE = 10;
 
+// Each player in a room gets a unique name (adjective + animal), so the room can't hold more than that many names.
+// Must match MAX_NAMED_PLAYERS in public/player-names.js (the test suite checks this).
+export const MAX_ROOM_SIZE_LIMIT = 444;
+
 function parsePort(value) {
     if (value === undefined || value === '') return 3001;
     const port = Number(value);
@@ -24,6 +28,9 @@ function parseMaxRoomSize(value) {
     const size = Number(value);
     if (!Number.isInteger(size) || size < 1) {
         throw new Error(`MAX_ROOM_SIZE must be a positive integer, got "${value}".`);
+    }
+    if (size > MAX_ROOM_SIZE_LIMIT) {
+        throw new Error(`MAX_ROOM_SIZE must be at most ${MAX_ROOM_SIZE_LIMIT} (each player needs a unique name), got "${value}".`);
     }
     return size;
 }

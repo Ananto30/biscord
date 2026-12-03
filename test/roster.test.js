@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
+import { animalForSlot } from '../public/player-names.js';
 
 // Minimal stand-in for the page: every element id resolves to a plain object
 const elements = {};
@@ -26,6 +27,7 @@ beforeEach(() => {
     state.failedPeers = {};
     state.mutedUsers = {};
     state.socket = { id: SELF };
+    state.playerSlots = { [PEER_A]: 0, [PEER_B]: 1, [SELF]: 2 };
 });
 
 describe('participants roster', () => {
@@ -70,6 +72,15 @@ describe('participants roster', () => {
         assert.match(peerA, /<span>[A-Z][a-z]+ [A-Z][a-z]+<\/span>/);
         assert.match(peerB, /<span>[A-Z][a-z]+ [A-Z][a-z]+<\/span>/);
         assert.doesNotMatch(peerA, /User /);
+    });
+
+    it("shows each player's animal icon as their avatar", () => {
+        updateParticipantsList();
+        const [you, peerA, peerB] = rows();
+
+        assert.match(peerA, new RegExp(`#i-${animalForSlot(0)}"`));
+        assert.match(peerB, new RegExp(`#i-${animalForSlot(1)}"`));
+        assert.match(you, new RegExp(`#i-${animalForSlot(2)}"`));
     });
 
     it('announces a muted participant to screen readers', () => {

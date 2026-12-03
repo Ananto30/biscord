@@ -12,6 +12,11 @@ import { updateParticipantsList } from './ui.js';
 import { cleanupPeerConnection, createPeerConnection, failPeer, processPendingIceCandidates } from './webrtc.js';
 
 export function setupSocketHandlers(socket) {
+    // Sent before existing-users, so names are known when the roster is drawn
+    socket.on('player-slots', (slots) => {
+        Object.assign(getSharedState().playerSlots, slots);
+    });
+
     // We're the newcomer: offer to everyone already in the room
     socket.on('existing-users', (users) => {
         users.forEach((userId) => createPeerConnection(userId, true));
@@ -20,7 +25,8 @@ export function setupSocketHandlers(socket) {
     });
 
     // Someone joined after us: wait for their offer
-    socket.on('user-joined', (userId) => {
+    socket.on('user-joined', ({ id: userId, slot }) => {
+        getSharedState().playerSlots[userId] = slot;
         createPeerConnection(userId, false);
         updateParticipantsList();
         playPeerJoinedSound();
@@ -28,6 +34,7 @@ export function setupSocketHandlers(socket) {
 
     socket.on('user-left', (userId) => {
         delete getSharedState().mutedUsers[userId];
+        delete getSharedState().playerSlots[userId];
         cleanupPeerConnection(userId);
         playPeerLeftSound();
     });

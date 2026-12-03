@@ -10,7 +10,7 @@ import {
     getRoomSockets,
     removeUserFromRoom
 } from './cache.js';
-import { DEFAULT_MAX_ROOM_SIZE } from './config.js';
+import { DEFAULT_MAX_ROOM_SIZE, MAX_ROOM_SIZE_LIMIT } from './config.js';
 import { createSocketLimiter } from './socket-limits.js';
 import { isValidId } from './utils.js';
 
@@ -19,12 +19,26 @@ const MAX_CHAT_LENGTH = 2000;
 // Event payloads come straight from clients; null or non-objects must not throw inside a handler
 const asObject = (value) => (value && typeof value === 'object' ? value : {});
 
+// Lowest slot no socket in the room holds, so a slot is reused once its owner leaves
+const lowestFreeSlot = (socketIds, slots) => {
+    const taken = new Set(socketIds.map((id) => slots.get(id)));
+    let slot = 0;
+    while (taken.has(slot)) slot++;
+    return slot;
+};
+
 /**
  * Register Socket.IO event handlers
  */
 export function registerSocketHandlers(fastify, saveCallback, { maxRoomSize = DEFAULT_MAX_ROOM_SIZE, limits } = {}) {
+    if (maxRoomSize > MAX_ROOM_SIZE_LIMIT) {
+        throw new Error(`maxRoomSize must be at most ${MAX_ROOM_SIZE_LIMIT} (each player needs a unique name), got ${maxRoomSize}.`);
+    }
     // Sockets whose user has muted their microphone
     const mutedSockets = new Set();
+
+    // Slot per socket, unique within its room; the client turns it into a unique name and animal
+    const socketSlots = new Map();
 
     fastify.io.on('connection', (socket) => {
         console.log('User connected:', socket.id);
@@ -44,6 +58,7 @@ export function registerSocketHandlers(fastify, saveCallback, { maxRoomSize = DE
 
             socket.leave(roomId);
             mutedSockets.delete(socket.id);
+            socketSlots.delete(socket.id);
             removeUserFromRoom(roomId, socket.id, saveCallback);
             socket.to(roomId).emit('user-left', socket.id);
 
@@ -73,11 +88,15 @@ export function registerSocketHandlers(fastify, saveCallback, { maxRoomSize = DE
                 return;
             }
 
+            const slot = lowestFreeSlot(existingUsers, socketSlots);
+            socketSlots.set(socket.id, slot);
             socket.join(roomId);
+            const slots = Object.fromEntries([...existingUsers, socket.id].map((id) => [id, socketSlots.get(id)]));
+            socket.emit('player-slots', slots);
             socket.emit('existing-users', existingUsers);
             socket.emit('muted-users', existingUsers.filter((id) => mutedSockets.has(id)));
             addUserToRoom(roomId, userId, socket.id, saveCallback);
-            socket.to(roomId).emit('user-joined', socket.id);
+            socket.to(roomId).emit('user-joined', { id: socket.id, slot });
 
             console.log(`Room ${roomId} now has ${getRoomInfo(roomId).userCount} unique users`);
         });

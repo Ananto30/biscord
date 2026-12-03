@@ -1,6 +1,6 @@
 // Connection details for the settings modal: gathers WebRTC state when the modal opens, then turns it into rows
 import { getSharedState } from './shared-state.js';
-import { playerName } from './player-names.js';
+import { nameOf } from './player-names.js';
 import { configuration } from './webrtc.js';
 
 // Rows for the settings modal's connection details: a plain-data summary, no DOM access
@@ -39,7 +39,7 @@ export async function gatherWebrtcDetails() {
 
     const peers = await Promise.all(
         Object.entries(peerConnections).map(async ([id, pc]) => ({
-            name: playerName(id),
+            name: nameOf(id),
             connectionState: pc.connectionState,
             iceCandidateType: await selectedCandidateType(pc)
         }))

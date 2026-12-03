@@ -64,7 +64,7 @@ All settings are environment variables and all are optional.
 | --- | --- | --- |
 | `PORT` | `3001` | Port to listen on |
 | `HOST` | `0.0.0.0` | Interface to bind to |
-| `MAX_ROOM_SIZE` | `10` | Most people allowed in one room. Everyone connects to everyone directly, so cost grows quickly with room size. |
+| `MAX_ROOM_SIZE` | `10` | Most people allowed in one room (at most `444`, because every player needs a unique name). Everyone connects to everyone directly, so cost grows quickly with room size. |
 | `TRUST_PROXY` | off | Set to `1` (or `true`, or a list of proxy IPs/CIDRs) when running behind a reverse proxy, so the real client IP is used for login rate limiting. Leave unset when exposed directly. |
 | `CORS_ORIGINS` | same-origin only | Comma separated origins (or `*`) allowed to connect from other sites |
 | `ROOMS_FILE` | `./rooms-data.json` | Where room data is saved (`/data/rooms-data.json` in containers) |
@@ -108,8 +108,9 @@ location / {
 **Server → Client:**
 
 * `existing-users`: Socket IDs already in the room
+* `player-slots`: Map of socket ID to slot for everyone in the room (sent before `existing-users`). A slot is unique within a room and maps to a name and animal on the client.
 * `join-rejected`: The join was refused (`{ reason: 'room-full' | 'rate-limited' }`)
-* `user-joined` / `user-left`: A peer joined or left the room
+* `user-joined` / `user-left`: A peer joined (`{ id, slot }`) or left (socket ID) the room
 * `offer` / `answer` / `ice-candidate`: Relayed WebRTC signaling (with `from`)
 * `chat-message`: Chat message from another user
 
