@@ -13,6 +13,7 @@ import {
     copyRoomUrl,
     getDOMElements,
     initializeSensitivitySlider,
+    initializeVoiceDetails,
     toggleMute,
     updateParticipantsList,
     updateUI
@@ -30,8 +31,9 @@ function initializeApp() {
     setState('socket', socket);
     setupSocketHandlers(socket);
 
-    const { joinBtn, leaveBtn, muteBtn, copyBtn, sendBtn, chatInput, roomIdDisplay } = getDOMElements();
-    roomIdDisplay.textContent = 'Room: ' + roomId;
+    const { joinBtn, leaveBtn, muteBtn, quickMuteBtn, copyBtn, sendBtn, chatInput, roomIdDisplay } =
+        getDOMElements();
+    roomIdDisplay.textContent = roomId;
 
     const userIdDisplay = document.getElementById('fingerprint-display');
     userIdDisplay.textContent = userId;
@@ -40,15 +42,23 @@ function initializeApp() {
     joinBtn.addEventListener('click', joinRoom);
     leaveBtn.addEventListener('click', leaveRoom);
     muteBtn.addEventListener('click', toggleMute);
+    quickMuteBtn.addEventListener('click', toggleMute);
     copyBtn.addEventListener('click', copyRoomUrl);
     sendBtn.addEventListener('click', sendMessage);
-    chatInput.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
+    chatInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
             e.preventDefault();
             sendMessage();
         }
     });
+    document.addEventListener('keydown', (e) => {
+        const isTyping = e.target.closest('input, textarea, select, [contenteditable]');
+        if (e.key.toLowerCase() === 'm' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping && !e.repeat) {
+            toggleMute();
+        }
+    });
     initializeSensitivitySlider(setMicrophoneSensitivity);
+    initializeVoiceDetails();
 
     updateUI();
     updateParticipantsList();

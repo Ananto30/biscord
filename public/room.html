@@ -3,177 +3,198 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="theme-color" content="#ffffff">
-    <title>Voice Chat</title>
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <style>
-        /* Disable zoom on mobile */
-        * {
-            touch-action: manipulation;
-        }
-
-        /* Range slider styling */
-        #sensitivity-slider {
-            -webkit-appearance: none;
-            appearance: none;
-        }
-
-        #sensitivity-slider::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 20px;
-            height: 20px;
-            background: #3b82f6;
-            border-radius: 50%;
-            cursor: pointer;
-        }
-
-        #sensitivity-slider::-moz-range-thumb {
-            width: 20px;
-            height: 20px;
-            background: #3b82f6;
-            border-radius: 50%;
-            cursor: pointer;
-            border: none;
-        }
-
-        #sensitivity-slider:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
-
-        /* Mute button styling */
-        #mute-btn.muted {
-            background-color: #dc2626;
-            border-color: #dc2626;
-        }
-
-        #mute-btn.muted:hover {
-            background-color: #b91c1c;
-        }
-
-        /* Scrollbar styling */
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-
-        ::-webkit-scrollbar-track {
-            background: transparent;
-        }
-
-        ::-webkit-scrollbar-thumb {
-            background: #3a3a3a;
-            border-radius: 3px;
-        }
-
-        ::-webkit-scrollbar-thumb:hover {
-            background: #4a4a4a;
-        }
-    </style>
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+    <meta name="theme-color" content="#1a1626">
+    <title>Biscord Voice Chat</title>
+    <link rel="preload" href="/public/fonts/fredoka-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/public/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/public/base.css">
+    <link rel="stylesheet" href="/public/room.css">
 </head>
 
-<body class="bg-neutral-950 text-neutral-100 h-screen">
-    <div class="flex flex-col h-screen max-w-2xl mx-auto border-x border-neutral-900">
-        <!-- Header -->
-        <header class="px-4 py-4 border-b border-neutral-900">
-            <h1 class="text-lg font-semibold text-neutral-100">Voice Chat</h1>
-            <span class="block text-xs text-neutral-500 mt-1 font-mono" id="room-id">Room ID</span>
-        </header>
+<body data-connected="false">
+    <!-- Tabler Icons (outline, MIT): https://tabler.io/icons -->
+    <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0">
+        <symbol id="i-mic" viewBox="0 0 24 24">
+            <path d="M9 2m0 3a3 3 0 0 1 3 -3h0a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3h0a3 3 0 0 1 -3 -3z" />
+            <path d="M5 10a7 7 0 0 0 14 0" />
+            <path d="M8 21l8 0" />
+            <path d="M12 17l0 4" />
+        </symbol>
+        <symbol id="i-mic-off" viewBox="0 0 24 24">
+            <path d="M3 3l18 18" />
+            <path d="M9 5a3 3 0 0 1 6 0v5a3 3 0 0 1 -.13 .874m-2 2a3 3 0 0 1 -3.87 -2.872v-1" />
+            <path d="M5 10a7 7 0 0 0 10.846 5.85m2 -2a6.967 6.967 0 0 0 1.152 -3.85" />
+            <path d="M8 21l8 0" />
+            <path d="M12 17l0 4" />
+        </symbol>
+        <symbol id="i-headphones" viewBox="0 0 24 24">
+            <path d="M4 13m0 2a2 2 0 0 1 2 -2h1a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-1a2 2 0 0 1 -2 -2z" />
+            <path d="M15 13m0 2a2 2 0 0 1 2 -2h1a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-1a2 2 0 0 1 -2 -2z" />
+            <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
+        </symbol>
+        <symbol id="i-log-out" viewBox="0 0 24 24">
+            <path d="M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2" />
+            <path d="M9 12h12l-3 -3" />
+            <path d="M18 15l3 -3" />
+        </symbol>
+        <symbol id="i-share" viewBox="0 0 24 24">
+            <path d="M6 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" />
+            <path d="M18 6m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" />
+            <path d="M18 18m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" />
+            <path d="M8.7 10.7l6.6 -3.4" />
+            <path d="M8.7 13.3l6.6 3.4" />
+        </symbol>
+        <symbol id="i-send" viewBox="0 0 24 24">
+            <path d="M10 14l11 -11" />
+            <path d="M21 3l-6.5 18a.55 .55 0 0 1 -1 0l-3.5 -7l-7 -3.5a.55 .55 0 0 1 0 -1l18 -6.5" />
+        </symbol>
+        <symbol id="i-chevron-down" viewBox="0 0 24 24">
+            <path d="M6 9l6 6l6 -6" />
+        </symbol>
+        <symbol id="i-copy" viewBox="0 0 24 24">
+            <path d="M7 7m0 2.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667z" />
+            <path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1" />
+        </symbol>
+        <symbol id="i-check" viewBox="0 0 24 24">
+            <path d="M5 12l5 5l10 -10" />
+        </symbol>
+        <symbol id="i-whatsapp" viewBox="0 0 24 24">
+            <path d="M3 21l1.65 -3.8a9 9 0 1 1 3.4 2.9l-5.05 .9" />
+            <path d="M9 10a.5 .5 0 0 0 1 0v-1a.5 .5 0 0 0 -1 0v1a5 5 0 0 0 5 5h1a.5 .5 0 0 0 0 -1h-1a.5 .5 0 0 0 0 1" />
+        </symbol>
+        <symbol id="i-telegram" viewBox="0 0 24 24">
+            <path d="M15 10l-4 4l6 6l4 -16l-18 7l4 2l2 6l3 -4" />
+        </symbol>
+        <symbol id="i-x" viewBox="0 0 24 24">
+            <path d="M4 4l11.733 16h4.267l-11.733 -16z" />
+            <path d="M4 20l6.768 -6.768m2.46 -2.46l6.772 -6.772" />
+        </symbol>
+        <symbol id="i-mail" viewBox="0 0 24 24">
+            <path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10z" />
+            <path d="M3 7l9 6l9 -6" />
+        </symbol>
+    </svg>
 
-        <!-- Main Content -->
-        <main class="flex-1 flex flex-col overflow-hidden">
-            <!-- Chat Section -->
-            <section class="flex-1 flex flex-col overflow-hidden">
-                <div class="flex flex-col h-full">
-                    <div id="chat-messages" class="flex-1 overflow-y-auto p-4 flex flex-col gap-2">
-                        <div class="welcome-message text-neutral-600">
-                            <p class="text-sm">Welcome to Voice Chat! Connect to start talking and send messages. Share
-                                the url to invite others.</p>
-                        </div>
-                    </div>
-
-                    <div class="px-4 py-4 border-t border-neutral-900 bg-neutral-950">
-                        <div class="flex gap-2">
-                            <input type="text" id="chat-input"
-                                class="flex-1 px-3 py-2 border border-neutral-800 rounded-md text-sm bg-neutral-900 text-neutral-100 placeholder-neutral-600 transition-colors focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:ring-opacity-20 disabled:opacity-50 disabled:cursor-not-allowed"
-                                placeholder="Send a message..." disabled>
-                            <button id="send-btn"
-                                class="px-4 py-2 border border-blue-600 rounded-md text-sm font-medium bg-blue-600 text-white cursor-pointer transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-                                disabled aria-label="Send message">
-                                Send
-                            </button>
-                        </div>
-
-                    </div>
-                </div>
-            </section>
-
-            <!-- Sidebar (Participants) -->
-            <aside class="px-4 py-4 border-t border-neutral-900 bg-neutral-900" id="sidebar">
-                <div class="text-xs font-semibold text-neutral-500 mb-3 uppercase tracking-wider">
-                    Participants <span
-                        class="inline-block ml-2 px-1.5 bg-neutral-800 rounded-full text-xs text-neutral-100"
-                        id="participant-count">0</span>
-                </div>
-
-                <div class="max-h-40 overflow-y-auto mb-4" id="participants-list">
-                    <div class="text-sm text-neutral-600">Connect to see participants</div>
-                </div>
-
-                <div class="flex gap-2">
-                    <button id="join-btn"
-                        class="flex-1 h-9 px-4 border border-blue-600 rounded-md text-sm font-medium bg-blue-600 text-white cursor-pointer transition-all hover:bg-blue-700 active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed">
-                        <span class="btn-text">Connect</span>
-                    </button>
-                    <button id="leave-btn"
-                        class="flex-1 h-9 px-4 border border-neutral-800 rounded-md text-sm font-medium bg-neutral-800 text-neutral-100 cursor-pointer transition-all hover:bg-neutral-700 active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed"
-                        disabled style="display: none;">
-                        <span class="btn-text">Disconnect</span>
-                    </button>
-                    <button id="copy-btn"
-                        class="flex-1 h-9 px-4 border border-neutral-800 rounded-md text-sm font-medium bg-neutral-800 text-neutral-100 cursor-pointer transition-all hover:bg-neutral-700 active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed">
-                        <span class="btn-text">Share</span>
-                    </button>
-                </div>
-            </aside>
-        </main>
-
-        <!-- Footer Controls -->
-        <footer class="px-4 py-3 border-t border-neutral-900 bg-neutral-950">
-            <div class="flex items-center gap-3 flex-wrap justify-between">
-                <div class="flex items-center gap-2 text-xs text-neutral-500">
-                    <span class="w-2 h-2 rounded-full bg-neutral-500 flex-shrink-0" id="status-indicator"></span>
-                    <span class="status-text" id="fingerprint-display">Loading...</span>
-                </div>
-                <div class="flex gap-2 items-center">
-                    <div class="flex items-center gap-2">
-                        <button id="mute-btn"
-                            class="w-9 h-9 border border-neutral-800 bg-neutral-900 text-neutral-100 rounded-md cursor-pointer flex items-center justify-center transition-all text-base hover:bg-neutral-800 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-                            disabled aria-label="Toggle microphone">
-                            🎤
-                        </button>
-                        <div
-                            class="hidden md:flex items-center gap-2 px-2.5 py-1.5 bg-neutral-900 rounded-md border border-neutral-800">
-                            <label for="sensitivity-slider"
-                                class="text-xs text-neutral-500 whitespace-nowrap font-medium">Mic</label>
-                            <input type="range" id="sensitivity-slider"
-                                class="w-32 h-2 bg-neutral-800 rounded cursor-pointer appearance-none" min="0" max="2"
-                                step="0.1" value="1.5" disabled>
-                            <span id="sensitivity-value"
-                                class="text-xs text-neutral-100 font-semibold min-w-7 text-center">1.5x</span>
-                        </div>
-                    </div>
-                </div>
-                <div class="text-xs text-neutral-500 text-right min-w-24">
-                    <span id="connection-status" class="block">Disconnected</span>
-                    <span id="server-latency" class="text-xs block"></span>
-                    <span id="webrtc-latency" class="text-xs block"></span>
+    <main class="room">
+        <header class="room-header">
+            <div class="brand">
+                <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+                    <rect x="9" y="16" width="4.5" height="8" rx="2.25" />
+                    <rect x="16" y="10" width="4.5" height="20" rx="2.25" />
+                    <rect x="23" y="13" width="4.5" height="14" rx="2.25" />
+                    <rect x="30" y="17" width="2.5" height="6" rx="1.25" />
+                </svg>
+                <div class="brand-text">
+                    <h1 class="room-title">Biscord</h1>
+                    <p class="room-code"><span>Room</span><span class="font-mono" id="room-id"></span></p>
                 </div>
             </div>
-        </footer>
-    </div>
+            <div class="header-actions">
+                <button id="quick-mute-btn" class="btn quick-mute" aria-pressed="false"
+                    aria-label="Mute microphone" hidden>
+                    <svg class="icon icon-lg" aria-hidden="true">
+                        <use href="#i-mic" />
+                    </svg>
+                </button>
+                <button id="copy-btn" class="btn btn-sm" aria-haspopup="dialog">
+                    <svg class="icon" aria-hidden="true">
+                        <use href="#i-share" />
+                    </svg>
+                    <span>Share</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Participants: a scrolling chip row on phones, a list in the desktop sidebar -->
+        <section class="people" aria-label="Participants">
+            <h2 class="people-title">
+                Participants
+                <span class="count-badge font-mono" id="participant-count">0</span>
+            </h2>
+            <div class="people-list" id="participants-list">
+                <div class="people-empty">Join voice to see who's here</div>
+            </div>
+        </section>
+
+        <section class="messages" id="chat-messages" role="log" aria-live="polite" aria-label="Chat messages"
+            tabindex="0">
+            <div class="welcome-message">
+                <span class="welcome-badge" aria-hidden="true">
+                    <svg class="icon">
+                        <use href="#i-headphones" />
+                    </svg>
+                </span>
+                <p>Join voice to talk and send messages. Share the link to invite others.</p>
+            </div>
+        </section>
+
+        <!-- Voice controls: bottom of the screen on phones (thumb zone), in the sidebar on desktop -->
+        <section class="voice" aria-label="Voice controls">
+            <details id="voice-details">
+                <summary class="voice-status">
+                    <span class="status">
+                        <span class="status-dot" id="status-indicator"></span>
+                        <span id="connection-status">Disconnected</span>
+                    </span>
+                    <span class="status-more">
+                        Mic &amp; connection
+                        <svg class="icon chevron" aria-hidden="true">
+                            <use href="#i-chevron-down" />
+                        </svg>
+                    </span>
+                </summary>
+                <div class="voice-details">
+                    <div class="mic-row">
+                        <label for="sensitivity-slider">Mic level</label>
+                        <input type="range" id="sensitivity-slider" class="slider" min="0" max="2" step="0.1"
+                            value="1.5" disabled>
+                        <span id="sensitivity-value" class="font-mono mic-value">1.5x</span>
+                    </div>
+                    <div class="latency font-mono">
+                        <span>Server <span id="server-latency">N/A</span></span>
+                        <span>Peer <span id="webrtc-latency">N/A</span></span>
+                    </div>
+                    <p class="user-tag">
+                        You: <span class="font-mono" id="fingerprint-display">Loading...</span>
+                    </p>
+                </div>
+            </details>
+
+            <div class="voice-actions">
+                <button id="join-btn" class="btn btn-primary">
+                    <svg class="icon icon-lg" aria-hidden="true">
+                        <use href="#i-headphones" />
+                    </svg>
+                    <span class="btn-text">Join voice</span>
+                </button>
+                <button id="mute-btn" class="btn" aria-pressed="false" hidden>
+                    <svg class="icon icon-lg" aria-hidden="true">
+                        <use href="#i-mic" />
+                    </svg>
+                    <span>Mute</span>
+                </button>
+                <button id="leave-btn" class="btn" hidden>
+                    <svg class="icon" aria-hidden="true">
+                        <use href="#i-log-out" />
+                    </svg>
+                    <span class="btn-text">Leave</span>
+                </button>
+            </div>
+            <p class="voice-hint">Press <kbd>M</kbd> to mute or unmute</p>
+        </section>
+
+        <div class="composer">
+            <input type="text" id="chat-input" class="field" placeholder="Join voice to chat" enterkeyhint="send"
+                autocomplete="off" aria-label="Message" disabled>
+            <button id="send-btn" class="btn btn-primary btn-icon" disabled aria-label="Send message">
+                <svg class="icon" aria-hidden="true">
+                    <use href="#i-send" />
+                </svg>
+            </button>
+        </div>
+    </main>
 
     <script src="/socket.io/socket.io.js"></script>
     <script type="module" src="/public/app.js"></script>

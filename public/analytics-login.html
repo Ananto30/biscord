@@ -3,17 +3,77 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#1a1626">
     <title>Analytics Login</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="preload" href="/public/fonts/fredoka-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/public/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/public/base.css">
     <style>
+        .login {
+            width: 100%;
+            max-width: 26rem;
+            padding: 2rem 1.5rem;
+        }
+
+        .login-logo {
+            width: 3rem;
+            height: 3rem;
+            margin: 0 auto 1rem;
+            border-radius: 0.875rem;
+            background: var(--gold);
+            box-shadow: 0 4px 0 var(--gold-edge), inset 0 1px 0 oklch(100% 0 0 / 0.3);
+        }
+
+        .login-logo rect {
+            fill: var(--gold-ink);
+        }
+
+        .login label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-family: var(--font-display);
+            font-size: 0.9375rem;
+            font-weight: 500;
+        }
+
+        .login .field {
+            width: 100%;
+        }
+
+        .notice {
+            --tone: var(--coral);
+            margin-bottom: 1.5rem;
+            padding: 0.75rem 1rem;
+            border: 2px solid var(--tone);
+            border-radius: 0.875rem;
+            background: color-mix(in oklab, var(--tone) 14%, var(--panel));
+            font-size: 0.875rem;
+        }
+
+        .notice-warning {
+            --tone: var(--gold);
+        }
+
+        .notice-success {
+            --tone: var(--mint);
+        }
+
+        .notice strong {
+            display: block;
+            font-family: var(--font-display);
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
         .loading-spinner {
             display: inline-block;
             width: 14px;
             height: 14px;
-            border: 2px solid rgba(255, 255, 255, 0.3);
+            border: 2px solid color-mix(in oklab, currentColor 30%, transparent);
             border-radius: 50%;
-            border-top-color: rgba(255, 255, 255, 1);
+            border-top-color: currentColor;
             animation: spin 0.6s linear infinite;
         }
 
@@ -25,41 +85,39 @@
     </style>
 </head>
 
-<body class="bg-neutral-950 text-neutral-100 min-h-screen flex items-center justify-center">
-    <div class="w-full max-w-md px-4">
-        <div class="border border-neutral-800 rounded-md bg-neutral-900 p-8">
-            <div class="text-center mb-8">
-                <h1 class="text-2xl font-bold text-neutral-100 mb-2">Analytics</h1>
-                <p class="text-sm text-neutral-500">Enter your credentials to access analytics</p>
+<body class="min-h-dvh flex items-center justify-center p-4">
+    <div class="login panel">
+        <div class="text-center mb-8">
+            <svg class="login-logo" viewBox="0 0 40 40" aria-hidden="true">
+                <rect x="9" y="16" width="4.5" height="8" rx="2.25" />
+                <rect x="16" y="10" width="4.5" height="20" rx="2.25" />
+                <rect x="23" y="13" width="4.5" height="14" rx="2.25" />
+                <rect x="30" y="17" width="2.5" height="6" rx="1.25" />
+            </svg>
+            <h1 class="font-display text-2xl font-semibold mb-1">Analytics</h1>
+            <p class="text-base text-balance" style="color:var(--text-muted)">Enter your credentials to access analytics</p>
+        </div>
+
+        <div id="message"></div>
+
+        <form id="login-form" onsubmit="handleLogin(event)">
+            <div class="mb-6">
+                <label for="username">Username</label>
+                <input type="text" id="username" name="username" placeholder="Enter username" required
+                    autocomplete="username" autocapitalize="none" spellcheck="false" class="field">
             </div>
 
-            <div id="message"></div>
+            <div class="mb-8">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" placeholder="Enter password" required
+                    autocomplete="current-password" class="field">
+            </div>
 
-            <form id="login-form" onsubmit="handleLogin(event)">
-                <div class="mb-6">
-                    <label for="username" class="block mb-2 font-medium text-sm text-neutral-100">Username</label>
-                    <input type="text" id="username" name="username" placeholder="Enter username" required
-                        autocomplete="username"
-                        class="w-full px-3 py-2 border border-neutral-800 rounded-md text-sm bg-neutral-800 text-neutral-100 placeholder-neutral-600 transition-colors focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:ring-opacity-20 disabled:opacity-50 disabled:cursor-not-allowed">
-                </div>
+            <button type="submit" class="btn btn-primary w-full" id="login-btn">Login</button>
+        </form>
 
-                <div class="mb-8">
-                    <label for="password" class="block mb-2 font-medium text-sm text-neutral-100">Password</label>
-                    <input type="password" id="password" name="password" placeholder="Enter password" required
-                        autocomplete="current-password"
-                        class="w-full px-3 py-2 border border-neutral-800 rounded-md text-sm bg-neutral-800 text-neutral-100 placeholder-neutral-600 transition-colors focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:ring-opacity-20 disabled:opacity-50 disabled:cursor-not-allowed">
-                </div>
-
-                <button type="submit"
-                    class="w-full h-9 px-4 border border-blue-600 rounded-md text-sm font-medium bg-blue-600 text-white cursor-pointer transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                    id="login-btn">
-                    Login
-                </button>
-            </form>
-
-            <p class="text-xs text-neutral-500 text-center mt-4">Username: <strong>admin</strong> | 3 attempts allowed
-                per hour</p>
-        </div>
+        <p class="text-sm text-center mt-6" style="color:var(--text-muted)">Username: <strong>admin</strong> | 3 attempts allowed
+            per hour</p>
     </div>
 
     <script>
@@ -70,15 +128,11 @@
         const loginBtn = document.getElementById('login-btn');
 
         function showMessage(text, type, subtext = '') {
-            const colorClasses = {
-                error: 'bg-red-500 bg-opacity-10 border-l-4 border-red-500 text-red-400',
-                warning: 'bg-amber-500 bg-opacity-10 border-l-4 border-amber-500 text-amber-400',
-                success: 'bg-green-500 bg-opacity-10 border-l-4 border-green-500 text-green-400'
-            };
+            const tone = { error: 'notice', warning: 'notice notice-warning', success: 'notice notice-success' };
             messageDiv.innerHTML = `
-                <div class="p-4 rounded text-sm mb-6 ${colorClasses[type] || colorClasses.error}">
-                    <div class="font-semibold mb-1">${text}</div>
-                    ${subtext ? `<div class="text-xs opacity-90">${subtext}</div>` : ''}
+                <div class="${tone[type] || tone.error}" role="${type === 'success' ? 'status' : 'alert'}">
+                    <strong>${text}</strong>
+                    ${subtext ? `<span>${subtext}</span>` : ''}
                 </div>
             `;
             messageDiv.style.display = 'block';

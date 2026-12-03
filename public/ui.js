@@ -7,6 +7,7 @@ export function getDOMElements() {
     elements ??= {
         joinBtn: document.getElementById('join-btn'),
         muteBtn: document.getElementById('mute-btn'),
+        quickMuteBtn: document.getElementById('quick-mute-btn'),
         leaveBtn: document.getElementById('leave-btn'),
         copyBtn: document.getElementById('copy-btn'),
         connectionStatus: document.getElementById('connection-status'),
@@ -17,41 +18,79 @@ export function getDOMElements() {
         chatInput: document.getElementById('chat-input'),
         sendBtn: document.getElementById('send-btn'),
         sensitivitySlider: document.getElementById('sensitivity-slider'),
-        sensitivityValue: document.getElementById('sensitivity-value')
+        sensitivityValue: document.getElementById('sensitivity-value'),
+        voiceDetails: document.getElementById('voice-details')
     };
     return elements;
+}
+
+// Matches the layout switch in room.css: sidebar + chat side by side
+const WIDE_LAYOUT = '(min-width: 48rem), (min-width: 36rem) and (orientation: landscape)';
+// Auto-open the mic panel only where there is room for it beside the participant list
+const ROOMY_SIDEBAR = '(min-width: 48rem) and (min-height: 40rem)';
+
+function icon(name, size = '') {
+    return `<svg class="icon ${size}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+}
+
+// Mic and connection details sit open in a roomy desktop sidebar, tucked away elsewhere
+export function initializeVoiceDetails() {
+    getDOMElements().voiceDetails.open = window.matchMedia(ROOMY_SIDEBAR).matches;
 }
 
 // Reflect connection and mute state in the controls
 export function updateUI() {
     const { isConnected, isMuted } = getSharedState();
-    const { joinBtn, leaveBtn, muteBtn, chatInput, sendBtn, sensitivitySlider, connectionStatus, statusIndicator } =
-        getDOMElements();
+    const {
+        joinBtn,
+        leaveBtn,
+        muteBtn,
+        quickMuteBtn,
+        chatInput,
+        sendBtn,
+        sensitivitySlider,
+        connectionStatus
+    } = getDOMElements();
 
-    joinBtn.style.display = isConnected ? 'none' : 'block';
-    leaveBtn.style.display = isConnected ? 'block' : 'none';
-    leaveBtn.disabled = !isConnected;
+    document.body.dataset.connected = String(isConnected);
 
-    [muteBtn, chatInput, sendBtn, sensitivitySlider].forEach((el) => {
+    joinBtn.hidden = isConnected;
+    leaveBtn.hidden = !isConnected;
+    muteBtn.hidden = !isConnected;
+
+    [chatInput, sendBtn, sensitivitySlider].forEach((el) => {
         el.disabled = !isConnected;
     });
+    chatInput.placeholder = isConnected ? 'Message the room' : 'Join voice to chat';
 
-    muteBtn.textContent = isMuted ? '🔇' : '🎤';
-    muteBtn.title = isMuted ? 'Unmute' : 'Mute';
+    muteBtn.innerHTML = `${icon(isMuted ? 'mic-off' : 'mic', 'icon-lg')}<span>${isMuted ? 'Unmute' : 'Mute'}</span>`;
+    muteBtn.setAttribute('aria-pressed', String(isMuted));
     muteBtn.classList.toggle('muted', isMuted);
 
+    quickMuteBtn.hidden = !isConnected;
+    quickMuteBtn.innerHTML = icon(isMuted ? 'mic-off' : 'mic', 'icon-lg');
+    quickMuteBtn.setAttribute('aria-pressed', String(isMuted));
+    quickMuteBtn.setAttribute('aria-label', isMuted ? 'Unmute microphone' : 'Mute microphone');
+    quickMuteBtn.classList.toggle('muted', isMuted);
+
     connectionStatus.textContent = isConnected ? 'Connected' : 'Disconnected';
-    connectionStatus.classList.toggle('text-green-500', isConnected);
-    connectionStatus.classList.toggle('font-semibold', isConnected);
-    statusIndicator.classList.toggle('bg-green-500', isConnected);
-    statusIndicator.classList.toggle('bg-neutral-500', !isConnected);
 }
 
-function participantRow(label, isSpeaking) {
-    const style = isSpeaking ? 'bg-green-600 text-white' : 'text-neutral-100 hover:bg-neutral-800';
-    return `<div class="px-2 py-2 rounded-md text-sm flex items-center gap-2 transition-colors cursor-default ${style}">
-        <span class="text-base">👤</span>
+// Each player gets a stable colour from their socket id, shared by the roster and the chat.
+// The 120-200 band is skipped: green is reserved for "speaking".
+export function playerHue(id) {
+    let hash = 0;
+    for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+    return (200 + (hash % 280)) % 360;
+}
+
+function participantRow(label, avatar, isSpeaking, hue) {
+    const style = hue === undefined ? '' : ` style="--hue:${hue}"`;
+    return `<div class="person" data-speaking="${Boolean(isSpeaking)}"${style}>
+        <span class="person-avatar" aria-hidden="true">${avatar}</span>
         <span>${label}</span>
+        <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+        ${isSpeaking ? '<span class="sr-only">(speaking)</span>' : ''}
     </div>`;
 }
 
@@ -63,13 +102,17 @@ export function updateParticipantsList() {
     participantCount.textContent = isConnected ? peerIds.length + 1 : 0;
 
     if (!isConnected) {
-        participantsList.innerHTML = '<div class="text-sm text-neutral-600">Connect to see participants</div>';
+        participantsList.innerHTML = '<div class="people-empty">Join voice to see who\'s here</div>';
         return;
     }
 
     participantsList.innerHTML =
-        participantRow('You', speakingUsers.self) +
-        peerIds.map((id) => participantRow(`User ${id.substring(0, 6)}`, speakingUsers[id])).join('');
+        participantRow('You', 'Y', speakingUsers.self) +
+        peerIds
+            .map((id) =>
+                participantRow(`User ${id.substring(0, 6)}`, id.substring(0, 2), speakingUsers[id], playerHue(id))
+            )
+            .join('');
 }
 
 export function toggleMute() {
@@ -83,63 +126,85 @@ export function toggleMute() {
 }
 
 const SHARE_TARGETS = [
-    { label: '💬 WhatsApp', href: (url, text) => `https://wa.me/?text=${text}` },
-    { label: '✈️ Telegram', href: (url, text) => `https://t.me/share/url?url=${url}&text=${text}` },
-    { label: '𝕏 Twitter', href: (url, text) => `https://twitter.com/intent/tweet?text=${text}` },
-    { label: '✉️ Email', href: (url, text) => `mailto:?subject=Voice%20Chat%20Room&body=${text}`, sameTab: true }
+    { icon: 'whatsapp', label: 'WhatsApp', href: (url, text) => `https://wa.me/?text=${text}` },
+    { icon: 'telegram', label: 'Telegram', href: (url, text) => `https://t.me/share/url?url=${url}&text=${text}` },
+    { icon: 'x', label: 'X (Twitter)', href: (url, text) => `https://twitter.com/intent/tweet?text=${text}` },
+    {
+        icon: 'mail',
+        label: 'Email',
+        href: (url, text) => `mailto:?subject=Voice%20Chat%20Room&body=${text}`,
+        sameTab: true
+    }
 ];
 
-const SHARE_BUTTON_CLASS =
-    'w-full px-4 py-3 bg-neutral-800 hover:bg-neutral-700 text-neutral-100 rounded-md text-sm transition-colors text-left block';
-
-// Show a menu for sharing the room link
-export function copyRoomUrl() {
-    const { copyBtn } = getDOMElements();
-    const roomUrl = window.location.href;
+function showShareSheet(roomUrl) {
     const url = encodeURIComponent(roomUrl);
     const text = encodeURIComponent(`Join my voice chat room: ${roomUrl}`);
 
     const links = SHARE_TARGETS.map(
-        (target) => `<a class="${SHARE_BUTTON_CLASS}" href="${target.href(url, text)}"
-            ${target.sameTab ? '' : 'target="_blank" rel="noopener"'}>${target.label}</a>`
+        (target) => `<a class="btn" href="${target.href(url, text)}"
+            ${target.sameTab ? '' : 'target="_blank" rel="noopener"'}>${icon(target.icon)}${target.label}</a>`
     ).join('');
 
-    const menu = document.createElement('div');
-    menu.className = 'fixed inset-0 bg-black/50 flex items-center justify-center z-50';
-    menu.innerHTML = `
-        <div class="bg-neutral-900 border border-neutral-800 rounded-lg p-4 max-w-sm w-full mx-4">
-            <h3 class="text-sm font-semibold text-neutral-100 mb-4">Share Room</h3>
-            <div class="space-y-2">
+    const backdrop = document.createElement('div');
+    backdrop.className = 'sheet-backdrop';
+    backdrop.innerHTML = `
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="share-title">
+            <div class="sheet-grip" aria-hidden="true"></div>
+            <h2 class="sheet-title" id="share-title">Share room</h2>
+            <div class="sheet-list">
+                <button class="btn btn-primary" data-action="copy">${icon('copy')}<span>Copy link</span></button>
                 ${links}
-                <button class="${SHARE_BUTTON_CLASS}" data-action="copy">📋 Copy Link</button>
+                <button class="btn btn-close" data-action="close">Close</button>
             </div>
-            <button class="w-full mt-3 px-4 py-2 bg-neutral-700 hover:bg-neutral-600 text-neutral-100 rounded-md text-sm transition-colors" data-action="close">
-                Close
-            </button>
         </div>
     `;
-    document.body.appendChild(menu);
+    document.body.appendChild(backdrop);
 
-    menu.addEventListener('click', async (e) => {
+    const close = () => {
+        backdrop.remove();
+        document.removeEventListener('keydown', onKeydown);
+        getDOMElements().copyBtn.focus();
+    };
+    const onKeydown = (e) => {
+        if (e.key === 'Escape') close();
+    };
+    document.addEventListener('keydown', onKeydown);
+    backdrop.querySelector('[data-action="copy"]').focus();
+
+    backdrop.addEventListener('click', async (e) => {
         const action = e.target.closest('[data-action]')?.dataset.action;
-        const clickedBackdrop = e.target === menu;
-        const clickedLink = e.target.closest('a');
 
         if (action === 'copy') {
-            await navigator.clipboard.writeText(roomUrl);
-            const originalTitle = copyBtn.title;
-            copyBtn.title = 'Copied!';
-            copyBtn.style.color = '#23a55a';
-            setTimeout(() => {
-                copyBtn.title = originalTitle;
-                copyBtn.style.color = '';
-            }, 2000);
+            const button = e.target.closest('[data-action]');
+            try {
+                await navigator.clipboard.writeText(roomUrl);
+                button.innerHTML = `${icon('check')}<span>Copied</span>`;
+                setTimeout(close, 900);
+            } catch {
+                button.innerHTML = '<span>Could not copy. Copy it from the address bar.</span>';
+            }
+            return;
         }
 
-        if (action || clickedBackdrop || clickedLink) {
-            menu.remove();
-        }
+        if (action === 'close' || e.target === backdrop || e.target.closest('a')) close();
     });
+}
+
+// On phones, use the system share sheet (it lists the user's own apps); elsewhere show our own
+export async function copyRoomUrl() {
+    const roomUrl = window.location.href;
+
+    if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
+        try {
+            await navigator.share({ title: 'Biscord voice chat', text: 'Join my voice chat room', url: roomUrl });
+            return;
+        } catch (error) {
+            if (error.name === 'AbortError') return;
+        }
+    }
+
+    showShareSheet(roomUrl);
 }
 
 export function initializeSensitivitySlider(setMicrophoneSensitivity) {

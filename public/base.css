@@ -1,0 +1,276 @@
+/*
+ * Shared foundations: fonts, tokens, the raised-key control system, themed browser surfaces.
+ *
+ * The one rule of the interface: RAISED means "press me", SUNKEN means "type here".
+ * Everything else (chat bubbles, player rows, panels) stays flat.
+ */
+@font-face {
+    font-family: 'Fredoka';
+    src: url('/public/fonts/fredoka-latin-wght-normal.woff2') format('woff2');
+    font-weight: 300 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Geist';
+    src: url('/public/fonts/geist-latin-wght-normal.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Geist Mono';
+    src: url('/public/fonts/geist-mono-latin-wght-normal.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+:root {
+    --font-display: 'Fredoka', ui-rounded, 'Nunito', system-ui, sans-serif;
+    --font-sans: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+    /* Ink: a faintly violet dark, so the neutrals belong to the same world as the accents */
+    --bg: oklch(17.5% 0.03 275);
+    --panel: oklch(22% 0.035 275);
+    --bubble: oklch(27% 0.04 275);
+    --well: oklch(13.5% 0.03 275);
+    --line: oklch(32% 0.045 275);
+    --text: oklch(96% 0.012 85);
+    --text-muted: oklch(74% 0.035 275);
+
+    /* Key colours: a face, the edge it stands on, and the ink on top of it */
+    --gold: oklch(84% 0.165 85);
+    --gold-edge: oklch(63% 0.15 65);
+    --gold-ink: oklch(24% 0.05 65);
+    --slate: oklch(38% 0.055 275);
+    --slate-edge: oklch(27% 0.05 275);
+    --coral: oklch(60% 0.215 25);
+    --coral-edge: oklch(42% 0.17 25);
+    --mint: oklch(82% 0.18 160);
+    --mint-edge: oklch(58% 0.14 160);
+    --focus: oklch(88% 0.1 215);
+
+    --control: 3.25rem;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    color-scheme: dark;
+}
+
+html {
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+    font-family: var(--font-display);
+}
+
+.font-mono,
+.code {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.code {
+    padding: 0.125rem 0.5rem;
+    border-radius: 0.5rem;
+    background: var(--well);
+    font-size: 0.8125rem;
+    word-break: break-all;
+}
+
+* {
+    touch-action: manipulation;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+}
+
+::selection {
+    background: color-mix(in oklab, var(--gold) 45%, transparent);
+    color: var(--text);
+}
+
+input,
+textarea {
+    caret-color: var(--gold);
+}
+
+:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+}
+
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--line);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--slate);
+}
+
+/* ---------- Raised keys ---------- */
+.btn {
+    --face: var(--slate);
+    --edge: var(--slate-edge);
+    --ink: var(--text);
+    --lift: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: var(--control);
+    padding: 0 1.25rem;
+    border: 0;
+    border-radius: 0.875rem;
+    background: var(--face);
+    box-shadow: 0 var(--lift) 0 var(--edge), inset 0 1px 0 oklch(100% 0 0 / 0.2);
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: transform 90ms var(--ease-out), box-shadow 90ms var(--ease-out), filter 150ms;
+}
+
+.btn[hidden] {
+    display: none;
+}
+
+.btn:not(:disabled) {
+    cursor: pointer;
+}
+
+.btn:active:not(:disabled) {
+    transform: translateY(var(--lift));
+    box-shadow: 0 0 0 var(--edge), inset 0 1px 0 oklch(100% 0 0 / 0.1);
+}
+
+.btn:disabled {
+    --face: oklch(29% 0.035 275);
+    --edge: oklch(24% 0.035 275);
+    --ink: var(--text-muted);
+    cursor: not-allowed;
+    box-shadow: 0 var(--lift) 0 var(--edge);
+}
+
+.btn-primary {
+    --face: var(--gold);
+    --edge: var(--gold-edge);
+    --ink: var(--gold-ink);
+}
+
+.btn-danger,
+.btn.muted {
+    --face: var(--coral);
+    --edge: var(--coral-edge);
+    --ink: #fff;
+}
+
+.btn-sm {
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    font-size: 1rem;
+    --lift: 3px;
+}
+
+.btn-icon {
+    width: var(--control);
+    padding: 0;
+    flex: none;
+}
+
+@media (hover: hover) {
+    .btn:hover:not(:disabled):not(:active) {
+        filter: brightness(1.08);
+        transform: translateY(-1px);
+        box-shadow: 0 calc(var(--lift) + 1px) 0 var(--edge), inset 0 1px 0 oklch(100% 0 0 / 0.2);
+    }
+}
+
+.icon {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.25;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.icon-lg {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+/* ---------- Sunken wells ---------- */
+.field {
+    flex: 1;
+    min-width: 0;
+    height: var(--control);
+    padding: 0 1rem;
+    border: 2px solid var(--line);
+    border-radius: 0.875rem;
+    background: var(--well);
+    box-shadow: inset 0 3px 0 oklch(0% 0 0 / 0.28);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    /* 16px: smaller sizes make iOS Safari zoom on focus */
+    transition: border-color 150ms;
+}
+
+.field::placeholder {
+    color: var(--text-muted);
+}
+
+.field:focus {
+    outline: none;
+    border-color: var(--gold);
+}
+
+.field:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.panel {
+    border: 2px solid var(--line);
+    border-radius: 1rem;
+    background: var(--panel);
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
+}
