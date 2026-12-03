@@ -1,6 +1,6 @@
 // Socket.IO event handlers
 import { displayChatMessage } from './chat.js';
-import { playNotificationSound } from './notifications.js';
+import { playJoinedSound, playMutedSound, playNotificationSound, playUnmutedSound } from './notifications.js';
 import { getSharedState } from './shared-state.js';
 import { updateParticipantsList } from './ui.js';
 import { cleanupPeerConnection, createPeerConnection, failPeer, processPendingIceCandidates } from './webrtc.js';
@@ -10,6 +10,7 @@ export function setupSocketHandlers(socket) {
     socket.on('existing-users', (users) => {
         users.forEach((userId) => createPeerConnection(userId, true));
         updateParticipantsList();
+        playJoinedSound();
     });
 
     // Someone joined after us: wait for their offer
@@ -39,6 +40,8 @@ export function setupSocketHandlers(socket) {
         if (muted) mutedUsers[id] = true;
         else delete mutedUsers[id];
         updateParticipantsList();
+        if (muted) playMutedSound();
+        else playUnmutedSound();
     });
 
     socket.on('chat-message', ({ message, from, timestamp }) => {

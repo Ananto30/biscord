@@ -1,5 +1,6 @@
 // UI management and DOM interactions
 import { describeWebrtcDetails, gatherWebrtcDetails } from './connection-details.js';
+import { playMutedSound, playUnmutedSound } from './notifications.js';
 import { hashId, playerName } from './player-names.js';
 import { getSharedState, getState, setState } from './shared-state.js';
 
@@ -172,6 +173,8 @@ export function toggleMute() {
     track.enabled = !track.enabled;
     setState('isMuted', !track.enabled);
     socket.emit('mute-state', { muted: !track.enabled });
+    if (track.enabled) playUnmutedSound();
+    else playMutedSound();
     updateUI();
     updateParticipantsList();
 }
