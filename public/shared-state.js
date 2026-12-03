@@ -13,6 +13,8 @@ const state = {
     peerConnections: {},
     reconnectionTimers: {},
     pendingIceCandidates: {},
+    failedPeers: {}, // peers we could not reach directly, keyed by peer id
+    unsupportedReason: null, // set when this browser can't do direct voice chat at all
     voiceActivityDetectors: {}, // keyed by peer id, or 'self'
     speakingUsers: {}
 };

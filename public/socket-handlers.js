@@ -3,7 +3,7 @@ import { displayChatMessage } from './chat.js';
 import { playNotificationSound } from './notifications.js';
 import { getSharedState } from './shared-state.js';
 import { updateParticipantsList } from './ui.js';
-import { cleanupPeerConnection, createPeerConnection, processPendingIceCandidates } from './webrtc.js';
+import { cleanupPeerConnection, createPeerConnection, failPeer, processPendingIceCandidates } from './webrtc.js';
 
 export function setupSocketHandlers(socket) {
     // We're the newcomer: offer to everyone already in the room
@@ -44,6 +44,7 @@ export function setupSocketHandlers(socket) {
             socket.emit('answer', { answer: pc.localDescription, to: from });
         } catch (error) {
             console.error('Error handling offer from', from, ':', error);
+            failPeer(from);
         }
     });
 
@@ -56,6 +57,7 @@ export function setupSocketHandlers(socket) {
             await processPendingIceCandidates(from);
         } catch (error) {
             console.error('Error handling answer from', from, ':', error);
+            failPeer(from);
         }
     });
 

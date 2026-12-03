@@ -19,7 +19,10 @@ export function getDOMElements() {
         sendBtn: document.getElementById('send-btn'),
         sensitivitySlider: document.getElementById('sensitivity-slider'),
         sensitivityValue: document.getElementById('sensitivity-value'),
-        voiceDetails: document.getElementById('voice-details')
+        voiceDetails: document.getElementById('voice-details'),
+        p2pAlert: document.getElementById('p2p-alert'),
+        p2pAlertTitle: document.getElementById('p2p-alert-title'),
+        p2pAlertText: document.getElementById('p2p-alert-text')
     };
     return elements;
 }
@@ -40,7 +43,7 @@ export function initializeVoiceDetails() {
 
 // Reflect connection and mute state in the controls
 export function updateUI() {
-    const { isConnected, isMuted } = getSharedState();
+    const { isConnected, isMuted, unsupportedReason } = getSharedState();
     const {
         joinBtn,
         leaveBtn,
@@ -55,6 +58,7 @@ export function updateUI() {
     document.body.dataset.connected = String(isConnected);
 
     joinBtn.hidden = isConnected;
+    joinBtn.disabled = Boolean(unsupportedReason);
     leaveBtn.hidden = !isConnected;
     muteBtn.hidden = !isConnected;
 
@@ -84,19 +88,55 @@ export function playerHue(id) {
     return (200 + (hash % 280)) % 360;
 }
 
-function participantRow(label, avatar, isSpeaking, hue) {
+function participantRow(label, avatar, isSpeaking, hue, status) {
     const style = hue === undefined ? '' : ` style="--hue:${hue}"`;
-    return `<div class="person" data-speaking="${Boolean(isSpeaking)}"${style}>
+    const state = status ? ` data-state="${status.state}"` : '';
+    return `<div class="person" data-speaking="${Boolean(isSpeaking)}"${state}${style}>
         <span class="person-avatar" aria-hidden="true">${avatar}</span>
         <span>${label}</span>
+        ${status ? `<span class="person-status">${status.text}</span>` : ''}
         <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
         ${isSpeaking ? '<span class="sr-only">(speaking)</span>' : ''}
     </div>`;
 }
 
+const peerName = (id) => `User ${id.substring(0, 6)}`;
+
+// What the user should be told about direct (peer-to-peer) connectivity, or null if all is well
+function directConnectionAlert() {
+    const { unsupportedReason, failedPeers } = getSharedState();
+
+    if (unsupportedReason) {
+        return { title: "Biscord can't run in this browser", text: unsupportedReason };
+    }
+
+    const failed = Object.keys(failedPeers);
+    if (failed.length === 0) return null;
+
+    return {
+        title: 'Direct connection failed',
+        text:
+            `Couldn't connect directly to ${failed.map(peerName).join(', ')}. Biscord only connects people straight ` +
+            'to each other, with no relay server, so a firewall, VPN or Wi-Fi with client isolation can block it. ' +
+            'Try a different network or turn off your VPN.'
+    };
+}
+
+// How a peer's connection looks in the roster: nothing when healthy, otherwise what is going wrong
+function peerStatus(id, pc) {
+    if (getSharedState().failedPeers[id]) return { state: 'failed', text: 'no direct connection' };
+    if (pc.connectionState === 'connected') return null;
+    return { state: 'pending', text: pc.connectionState === 'disconnected' ? 'reconnecting…' : 'connecting…' };
+}
+
 export function updateParticipantsList() {
     const { isConnected, peerConnections, speakingUsers } = getSharedState();
-    const { participantCount, participantsList } = getDOMElements();
+    const { participantCount, participantsList, p2pAlert, p2pAlertTitle, p2pAlertText } = getDOMElements();
+
+    const alert = directConnectionAlert();
+    p2pAlert.hidden = !alert;
+    p2pAlertTitle.textContent = alert?.title ?? '';
+    p2pAlertText.textContent = alert?.text ?? '';
 
     const peerIds = Object.keys(peerConnections);
     participantCount.textContent = isConnected ? peerIds.length + 1 : 0;
@@ -110,7 +150,13 @@ export function updateParticipantsList() {
         participantRow('You', 'Y', speakingUsers.self) +
         peerIds
             .map((id) =>
-                participantRow(`User ${id.substring(0, 6)}`, id.substring(0, 2), speakingUsers[id], playerHue(id))
+                participantRow(
+                    peerName(id),
+                    id.substring(0, 2),
+                    speakingUsers[id],
+                    playerHue(id),
+                    peerStatus(id, peerConnections[id])
+                )
             )
             .join('');
 }

@@ -119,6 +119,26 @@ The analytics page provides:
 * Room details (user count, creation time, last activity)
 * User connection information
 
+## Why no TURN or relay server
+
+Biscord is **direct peer-to-peer only**. There is no TURN server, no relay and no media server, by design:
+
+* **No middleman**: your voice goes straight from your browser to the other person's browser, encrypted with DTLS-SRTP. Nothing in between can carry, record or meter it.
+* **No cost or abuse surface**: a TURN server relays other people's traffic, so a leaked credential means someone else's bandwidth bill. Biscord has no such service to leak or pay for.
+* **No secrets to run it**: the only secrets are the admin login and JWT key.
+
+The trade-off is that some networks can't make a direct connection. Examples are Wi-Fi with client isolation, strict firewalls, some VPNs and carrier-grade NAT. Biscord does not hide this: when a direct connection isn't possible, it tells you right away (see below) instead of failing silently.
+
+What the servers do see:
+
+* The Biscord server relays the small signaling messages (offers, answers, ICE candidates) and chat, never media.
+* The public Google STUN servers only tell your browser its own public address. They carry no audio.
+
+### When a direct connection can't be made
+
+* **Unsupported browser**: if the browser has no WebRTC, no microphone access, or isn't on HTTPS, the Join button is disabled and a message explains why.
+* **Connection failed**: if a direct connection to someone can't be set up within 15 seconds, or fails, a "Direct connection failed" message names who couldn't connect, and that person is marked "no direct connection" in the participant list. Try another network, turn off any VPN, or switch off client/AP isolation on the Wi-Fi.
+
 ## Security & Privacy
 
 * **Peer-to-Peer**: All voice data is transmitted directly between users—the server never handles media
@@ -128,18 +148,17 @@ The analytics page provides:
 
 For production deployment:
 
-* Use HTTPS/WSS (SSL/TLS certificates required)
+* Use HTTPS/WSS (SSL/TLS certificates required; browsers only allow microphone access on HTTPS)
 * Set strong admin credentials
-* Consider adding TURN servers for better connectivity
 * Keep Node.js and dependencies updated
 
 ## Notes
 
 * WebRTC connections are peer-to-peer (no media goes through the server), one connection per pair of participants, which suits rooms of fewer than ~10 people
 * Voice is sent as Opus at 64 kbps mono
-* STUN servers are used for NAT traversal; TURN is not set up yet
+* STUN servers are used only for address discovery; there is no TURN or relay (see above)
 * Rooms are automatically cleaned up when empty
-* See [TODO.md](TODO.md) for planned work (TURN server, scaling beyond mesh)
+* See [TODO.md](TODO.md) for planned work (scaling beyond mesh)
 
 ## Contributing
 

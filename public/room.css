@@ -294,6 +294,43 @@ kbd {
     box-shadow: 0 0 0 3px var(--mint);
 }
 
+.person-status {
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 450;
+    color: var(--text-muted);
+}
+
+.person[data-state='failed'] {
+    background: color-mix(in oklab, var(--coral) 22%, var(--panel));
+}
+
+.person[data-state='failed'] .person-status {
+    color: var(--text);
+}
+
+/* Peer-to-peer can't work here: said plainly, never silently */
+.alert {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.75rem 0.875rem;
+    border: 2px solid var(--coral);
+    border-radius: 0.75rem;
+    background: color-mix(in oklab, var(--coral) 16%, var(--panel));
+}
+
+.alert-title {
+    font-family: var(--font-display);
+    font-size: 0.9375rem;
+    font-weight: 600;
+}
+
+.alert-text {
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--text);
+}
+
 /* Three bars bounce while someone is talking */
 .eq {
     display: none;

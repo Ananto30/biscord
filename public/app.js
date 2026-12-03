@@ -19,7 +19,7 @@ import {
     updateUI
 } from './ui.js';
 import { getUserId } from './user-id.js';
-import { cleanupPeerConnection, loadIceServers } from './webrtc.js';
+import { cleanupPeerConnection, getUnsupportedReason } from './webrtc.js';
 
 function initializeApp() {
     const roomId = window.location.pathname.substring(1);
@@ -29,6 +29,7 @@ function initializeApp() {
     setState('roomId', roomId);
     setState('userId', userId);
     setState('socket', socket);
+    setState('unsupportedReason', getUnsupportedReason());
     setupSocketHandlers(socket);
 
     const { joinBtn, leaveBtn, muteBtn, quickMuteBtn, copyBtn, sendBtn, chatInput, roomIdDisplay } =
@@ -80,7 +81,6 @@ async function joinRoom() {
         });
 
         await setupAudioProcessing(micStream);
-        await loadIceServers();
         const { socket, roomId, userId, localStream } = getSharedState();
         startSpeakingDetector('self', localStream);
 
