@@ -20,8 +20,25 @@ export function setupSocketHandlers(socket) {
     });
 
     socket.on('user-left', (userId) => {
+        delete getSharedState().mutedUsers[userId];
         cleanupPeerConnection(userId);
         playNotificationSound();
+    });
+
+    // Who in the room was already muted when we joined
+    socket.on('muted-users', (ids) => {
+        const { mutedUsers } = getSharedState();
+        ids.forEach((id) => {
+            mutedUsers[id] = true;
+        });
+        updateParticipantsList();
+    });
+
+    socket.on('mute-state', ({ id, muted }) => {
+        const { mutedUsers } = getSharedState();
+        if (muted) mutedUsers[id] = true;
+        else delete mutedUsers[id];
+        updateParticipantsList();
     });
 
     socket.on('chat-message', ({ message, from, timestamp }) => {

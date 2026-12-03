@@ -309,6 +309,17 @@ kbd {
     color: var(--text);
 }
 
+.person-muted {
+    width: 1rem;
+    height: 1rem;
+    margin-left: auto;
+    color: var(--coral);
+}
+
+.person[data-muted='true'] .eq {
+    display: none;
+}
+
 /* Peer-to-peer can't work here: said plainly, never silently */
 .alert {
     display: grid;

@@ -17,6 +17,9 @@ const MAX_CHAT_LENGTH = 2000;
  * Register Socket.IO event handlers
  */
 export function registerSocketHandlers(fastify, saveCallback) {
+    // Sockets whose user has muted their microphone
+    const mutedSockets = new Set();
+
     fastify.io.on('connection', (socket) => {
         console.log('User connected:', socket.id);
 
@@ -26,6 +29,7 @@ export function registerSocketHandlers(fastify, saveCallback) {
             if (!roomId) return;
 
             socket.leave(roomId);
+            mutedSockets.delete(socket.id);
             removeUserFromRoom(roomId, socket.id, saveCallback);
             socket.to(roomId).emit('user-left', socket.id);
 
@@ -45,7 +49,9 @@ export function registerSocketHandlers(fastify, saveCallback) {
             socket.join(roomId);
 
             // The newcomer offers to everyone already in the room
-            socket.emit('existing-users', getRoomSockets(roomId));
+            const existingUsers = getRoomSockets(roomId);
+            socket.emit('existing-users', existingUsers);
+            socket.emit('muted-users', existingUsers.filter((id) => mutedSockets.has(id)));
             addUserToRoom(roomId, userId, socket.id, saveCallback);
             socket.to(roomId).emit('user-joined', socket.id);
 
@@ -61,6 +67,16 @@ export function registerSocketHandlers(fastify, saveCallback) {
                 socket.to(to).emit(event, { ...payload, from: socket.id });
             });
         }
+
+        socket.on('mute-state', ({ muted } = {}) => {
+            const roomId = findSocketRoom(socket.id);
+            if (!roomId) return;
+
+            const isMuted = muted === true;
+            if (isMuted) mutedSockets.add(socket.id);
+            else mutedSockets.delete(socket.id);
+            socket.to(roomId).emit('mute-state', { id: socket.id, muted: isMuted });
+        });
 
         // Latency check: client measures the time until the ack arrives
         socket.on('ping', (ack) => ack?.());

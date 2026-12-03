@@ -22,5 +22,8 @@
         "fastify": "^4.28.0",
         "fastify-socket.io": "^5.1.0",
         "socket.io": "^4.7.5"
+    },
+    "devDependencies": {
+        "socket.io-client": "^4.8.4"
     }
 }

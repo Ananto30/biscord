@@ -16,7 +16,8 @@ const state = {
     failedPeers: {}, // peers we could not reach directly, keyed by peer id
     unsupportedReason: null, // set when this browser can't do direct voice chat at all
     voiceActivityDetectors: {}, // keyed by peer id, or 'self'
-    speakingUsers: {}
+    speakingUsers: {},
+    mutedUsers: {} // peers who muted their mic, keyed by peer id
 };
 
 export function getSharedState() {

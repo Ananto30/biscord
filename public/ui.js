@@ -88,13 +88,14 @@ export function playerHue(id) {
     return (200 + (hash % 280)) % 360;
 }
 
-function participantRow(label, avatar, isSpeaking, hue, status) {
+function participantRow({ label, avatar, isSpeaking, isMuted, hue, status }) {
     const style = hue === undefined ? '' : ` style="--hue:${hue}"`;
     const state = status ? ` data-state="${status.state}"` : '';
-    return `<div class="person" data-speaking="${Boolean(isSpeaking)}"${state}${style}>
+    return `<div class="person" data-speaking="${Boolean(isSpeaking)}" data-muted="${Boolean(isMuted)}"${state}${style}>
         <span class="person-avatar" aria-hidden="true">${avatar}</span>
         <span>${label}</span>
         ${status ? `<span class="person-status">${status.text}</span>` : ''}
+        ${isMuted ? `${icon('mic-off', 'person-muted')}<span class="sr-only">(muted)</span>` : ''}
         <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
         ${isSpeaking ? '<span class="sr-only">(speaking)</span>' : ''}
     </div>`;
@@ -130,7 +131,7 @@ function peerStatus(id, pc) {
 }
 
 export function updateParticipantsList() {
-    const { isConnected, peerConnections, speakingUsers } = getSharedState();
+    const { isConnected, isMuted, peerConnections, speakingUsers, mutedUsers } = getSharedState();
     const { participantCount, participantsList, p2pAlert, p2pAlertTitle, p2pAlertText } = getDOMElements();
 
     const alert = directConnectionAlert();
@@ -147,28 +148,31 @@ export function updateParticipantsList() {
     }
 
     participantsList.innerHTML =
-        participantRow('You', 'Y', speakingUsers.self) +
+        participantRow({ label: 'You', avatar: 'Y', isSpeaking: speakingUsers.self, isMuted }) +
         peerIds
             .map((id) =>
-                participantRow(
-                    peerName(id),
-                    id.substring(0, 2),
-                    speakingUsers[id],
-                    playerHue(id),
-                    peerStatus(id, peerConnections[id])
-                )
+                participantRow({
+                    label: peerName(id),
+                    avatar: id.substring(0, 2),
+                    isSpeaking: speakingUsers[id],
+                    isMuted: mutedUsers[id],
+                    hue: playerHue(id),
+                    status: peerStatus(id, peerConnections[id])
+                })
             )
             .join('');
 }
 
 export function toggleMute() {
-    const { localStream } = getSharedState();
+    const { localStream, socket } = getSharedState();
     const track = localStream?.getAudioTracks()[0];
     if (!track) return;
 
     track.enabled = !track.enabled;
     setState('isMuted', !track.enabled);
+    socket.emit('mute-state', { muted: !track.enabled });
     updateUI();
+    updateParticipantsList();
 }
 
 const SHARE_TARGETS = [

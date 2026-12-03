@@ -106,6 +106,7 @@ function leaveRoom() {
     clearChatMessages();
 
     setState('isConnected', false);
+    setState('mutedUsers', {});
     updateUI();
     updateParticipantsList();
 }
