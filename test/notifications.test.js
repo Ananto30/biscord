@@ -64,11 +64,11 @@ describe('sounds', () => {
         assert.ok(pitches[0] < pitches[2]);
     });
 
-    it('plays a falling sweep when you mute', () => {
+    it('plays two falling notes when you mute', () => {
         const played = capture(playMutedSound);
 
-        assert.equal(played.length, 1);
-        assert.ok(played[0].to < played[0].from);
+        assert.equal(played.length, 2);
+        assert.ok(played[1].from < played[0].from);
     });
 
     it('plays a rising sweep when you unmute', () => {
