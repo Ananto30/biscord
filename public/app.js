@@ -19,7 +19,7 @@ import {
     updateUI
 } from './ui.js';
 import { getUserId } from './user-id.js';
-import { cleanupPeerConnection } from './webrtc.js';
+import { cleanupPeerConnection, loadIceServers } from './webrtc.js';
 
 function initializeApp() {
     const roomId = window.location.pathname.substring(1);
@@ -80,6 +80,7 @@ async function joinRoom() {
         });
 
         await setupAudioProcessing(micStream);
+        await loadIceServers();
         const { socket, roomId, userId, localStream } = getSharedState();
         startSpeakingDetector('self', localStream);
 

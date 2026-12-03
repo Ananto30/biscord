@@ -3,14 +3,26 @@ import { startSpeakingDetector, stopSpeakingDetector } from './audio.js';
 import { getSharedState } from './shared-state.js';
 import { updateParticipantsList } from './ui.js';
 
-// TODO: add a TURN server for users behind symmetric NATs (see TODO.md)
+const STUN_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+
 const configuration = {
-    iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' }
-    ],
+    iceServers: STUN_SERVERS,
     bundlePolicy: 'max-bundle'
 };
+
+// Fetch short-lived TURN credentials from the server. Without TURN, peers behind strict NATs
+// connect for signaling but never exchange audio, so fall back to STUN only if it's unavailable.
+export async function loadIceServers() {
+    try {
+        const response = await fetch('/api/ice-servers', { cache: 'no-store' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const { iceServers } = await response.json();
+        configuration.iceServers = [...STUN_SERVERS, ...iceServers];
+    } catch (error) {
+        console.warn('Could not load TURN servers, using STUN only:', error);
+        configuration.iceServers = STUN_SERVERS;
+    }
+}
 
 // Opus at 64 kbps mono is Discord's default voice bitrate; browsers default to ~32 kbps.
 const VOICE_MAX_BITRATE = 64000;

@@ -11,6 +11,7 @@ import {
     LOGIN_RESET_INTERVAL,
     recordLoginAttempt
 } from './rate-limit.js';
+import { createTurnCredentials } from './turn.js';
 import { generateRoomId } from './utils.js';
 
 // Credentials from environment variables
@@ -86,6 +87,13 @@ export function registerRoutes(fastify) {
             token,
             expiresIn: '24h'
         });
+    });
+
+    // ICE servers for WebRTC clients (empty list of TURN servers when TURN isn't configured)
+    fastify.get('/api/ice-servers', async (request, reply) => {
+        const turn = createTurnCredentials();
+        reply.header('Cache-Control', 'no-store');
+        return reply.send({ iceServers: turn ? [turn] : [] });
     });
 
     // Room route - serve the room page

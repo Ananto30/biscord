@@ -2,12 +2,14 @@
 
 ## TURN server
 
-Only public STUN servers are configured (`public/webrtc.js`). Peers behind symmetric NATs or strict
-corporate/mobile networks can't connect directly, and today they just fail or drop in and out.
+Coturn runs from `../turnserver` (podman, 512 MB). biscord serves short-lived credentials at
+`/api/ice-servers` when `TURN_URLS` and `TURN_SECRET` are set (`src/turn.js`).
 
-- [ ] Run a TURN server (e.g. [coturn](https://github.com/coturn/coturn)) with TLS on 443/5349
-- [ ] Add its URL to `iceServers` in `public/webrtc.js`
-- [ ] Serve short-lived credentials from the server (coturn `use-auth-secret` / REST API) instead of hardcoding them in client code
+- [x] Run a TURN server (coturn)
+- [x] Add its URL to `iceServers` (fetched from `/api/ice-servers` in `public/webrtc.js`)
+- [x] Serve short-lived credentials from the server instead of hardcoding them in client code
+- [ ] Point `turn.azizul.online` (DNS-only, not proxied) at the public IP and forward 3478 and 49160-49200 on the router
+- [ ] TLS on 443/5349 for networks that block everything except HTTPS
 - [ ] Confirm relayed calls work by forcing `iceTransportPolicy: 'relay'` in a test session
 
 ## Mesh topology
