@@ -1,10 +1,12 @@
 // Microphone processing and speaking detection
 import { getSharedState, getState, setState } from './shared-state.js';
+import { createSpeechGate } from './speech-gate.js';
 import { updateParticipantsList } from './ui.js';
 
 const FFT_SIZE = 512;
 const VOICE_RANGE_HZ = [300, 3000];
 const VOICE_RATIO_THRESHOLD = 0.4;
+const SPEECH_ATTACK_MS = 150;
 const SILENCE_HOLD_MS = 500;
 // Average spectrum level needed to count as speaking. Peers are higher to allow for compression artifacts.
 const SELF_THRESHOLD = 8;
@@ -75,7 +77,8 @@ export function startSpeakingDetector(id, stream) {
     const firstVoiceBin = Math.floor(VOICE_RANGE_HZ[0] / binHz);
     const lastVoiceBin = Math.floor(VOICE_RANGE_HZ[1] / binHz);
     const data = new Uint8Array(analyser.frequencyBinCount);
-    const detector = { source, analyser, frame: 0, silenceTimeout: null };
+    const gate = createSpeechGate({ attackMs: SPEECH_ATTACK_MS, holdMs: SILENCE_HOLD_MS });
+    const detector = { source, analyser, frame: 0 };
     voiceActivityDetectors[id] = detector;
 
     const tick = () => {
@@ -87,21 +90,14 @@ export function startSpeakingDetector(id, stream) {
             total += level;
             if (bin >= firstVoiceBin && bin <= lastVoiceBin) voice += level;
         });
-        const isSpeaking = total / data.length > threshold && voice / Math.max(1, total) > VOICE_RATIO_THRESHOLD;
+        const frameHasVoice = total / data.length > threshold && voice / Math.max(1, total) > VOICE_RATIO_THRESHOLD;
 
-        if (isSpeaking) {
-            clearTimeout(detector.silenceTimeout);
-            detector.silenceTimeout = null;
-            if (!speakingUsers[id]) {
-                speakingUsers[id] = true;
-                updateParticipantsList();
-            }
-        } else if (speakingUsers[id] && !detector.silenceTimeout) {
-            detector.silenceTimeout = setTimeout(() => {
-                detector.silenceTimeout = null;
-                delete speakingUsers[id];
-                updateParticipantsList();
-            }, SILENCE_HOLD_MS);
+        const wasSpeaking = Boolean(speakingUsers[id]);
+        const isSpeaking = gate.update(frameHasVoice, performance.now());
+        if (isSpeaking !== wasSpeaking) {
+            if (isSpeaking) speakingUsers[id] = true;
+            else delete speakingUsers[id];
+            updateParticipantsList();
         }
 
         detector.frame = requestAnimationFrame(tick);
@@ -115,7 +111,6 @@ export function stopSpeakingDetector(id) {
     if (!detector) return;
 
     cancelAnimationFrame(detector.frame);
-    clearTimeout(detector.silenceTimeout);
     detector.source.disconnect();
     detector.analyser.disconnect();
 
