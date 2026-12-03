@@ -1,368 +1,124 @@
-// Audio processing and voice activity detection
+// Microphone processing and speaking detection
 import { getSharedState, getState, setState } from './shared-state.js';
 import { updateParticipantsList } from './ui.js';
 
-// Advanced noise gate for speech enhancement
-class NoiseGate {
-    constructor(threshold = -40, holdTime = 100, releaseTime = 500) {
-        this.threshold = threshold;
-        this.holdTime = holdTime;
-        this.releaseTime = releaseTime;
-        this.lastSpeechTime = 0;
-    }
+const FFT_SIZE = 512;
+const VOICE_RANGE_HZ = [300, 3000];
+const VOICE_RATIO_THRESHOLD = 0.4;
+const SILENCE_HOLD_MS = 500;
+// Average spectrum level needed to count as speaking. Peers are higher to allow for compression artifacts.
+const SELF_THRESHOLD = 8;
+const PEER_THRESHOLD = 12;
 
-    process(inputData) {
-        const now = Date.now();
-        let rms = 0;
+// Run the mic through a light voice chain and store the result as `localStream`.
+// Hum and noise removal is left to the browser's noiseSuppression.
+export async function setupAudioProcessing(micStream) {
+    // Match the mic's rate (48 kHz, Opus's native rate, when requested): Firefox refuses mismatched rates
+    const sampleRate = micStream.getAudioTracks()[0].getSettings().sampleRate;
+    const audioContext = new AudioContext({ sampleRate, latencyHint: 'interactive' });
+    const gainNode = new GainNode(audioContext, { gain: getState('microphoneSensitivity') });
+    const destination = audioContext.createMediaStreamDestination();
 
-        // Calculate RMS (Root Mean Square) - energy level
-        for (let i = 0; i < inputData.length; i++) {
-            rms += inputData[i] * inputData[i];
-        }
-        rms = Math.sqrt(rms / inputData.length);
+    // Microphone -> high-pass (rumble) -> presence boost -> air boost -> compressor -> gain
+    [
+        audioContext.createMediaStreamSource(micStream),
+        new BiquadFilterNode(audioContext, { type: 'highpass', frequency: 80, Q: 0.7 }),
+        new BiquadFilterNode(audioContext, { type: 'peaking', frequency: 2500, Q: 1.5, gain: 4 }),
+        new BiquadFilterNode(audioContext, { type: 'highshelf', frequency: 4000, gain: 2 }),
+        new DynamicsCompressorNode(audioContext, { threshold: -24, knee: 30, ratio: 3, attack: 0.008, release: 0.4 }),
+        gainNode,
+        destination
+    ].reduce((from, to) => from.connect(to));
 
-        // Convert to dB
-        const dB = 20 * Math.log10(Math.max(rms, 0.0001));
-
-        // Update gate state based on threshold
-        if (dB > this.threshold) {
-            this.lastSpeechTime = now;
-            return true; // Gate open - let audio through
-        }
-
-        // Check if we're still in hold time
-        if (now - this.lastSpeechTime < this.holdTime) {
-            return true;
-        }
-
-        return false; // Gate closed - suppress audio
-    }
+    setState('micStream', micStream);
+    setState('audioContext', audioContext);
+    setState('gainNode', gainNode);
+    setState('localStream', destination.stream);
 }
 
-// Set up Web Audio API for gain control and audio enhancement
-export async function setupAudioProcessing() {
-    const { localStream, microphoneSensitivity } = getSharedState();
+// Release the microphone, audio graph and speaking detectors
+export function stopAudioProcessing() {
+    const { micStream, audioContext, voiceActivityDetectors } = getSharedState();
 
-    try {
-        // Create audio context
-        // Match Opus's native 48kHz so the browser doesn't resample before encoding
-        const audioContext = new (window.AudioContext || window.webkitAudioContext)({
-            sampleRate: 48000,
-            latencyHint: 'interactive'
-        });
-        setState('audioContext', audioContext);
+    Object.keys(voiceActivityDetectors).forEach(stopSpeakingDetector);
+    micStream?.getTracks().forEach((track) => track.stop());
+    audioContext?.close();
 
-        // Create source from microphone stream
-        const source = audioContext.createMediaStreamSource(localStream);
-
-        // === Stage 1: Low-frequency rumble removal ===
-        const highPassFilter = audioContext.createBiquadFilter();
-        highPassFilter.type = 'highpass';
-        highPassFilter.frequency.value = 80;
-        highPassFilter.Q.value = 0.7;
-        setState('highPassFilter', highPassFilter);
-
-
-        // === Stage 3: Mid-frequency boost for voice clarity ===
-        const peakFilter = audioContext.createBiquadFilter();
-        peakFilter.type = 'peaking';
-        peakFilter.frequency.value = 2500;  // Mid-range voice frequencies
-        peakFilter.Q.value = 1.5;
-        peakFilter.gain.value = 4;  // Boost presence
-        setState('peakFilter', peakFilter);
-
-        // === Stage 4: High-frequency presence boost ===
-        const highShelf = audioContext.createBiquadFilter();
-        highShelf.type = 'highshelf';
-        highShelf.frequency.value = 4000;
-        highShelf.gain.value = 2;  // Subtle boost for clarity
-        setState('highShelf', highShelf);
-
-        // === Stage 5: Dynamic Range Compression ===
-        const compressor = audioContext.createDynamicsCompressor();
-        compressor.threshold.value = -24;
-        compressor.knee.value = 30;
-        compressor.ratio.value = 3;
-        compressor.attack.value = 0.008;
-        compressor.release.value = 0.4;
-        setState('compressor', compressor);
-
-        // === Stage 6: Gain control ===
-        const gainNode = audioContext.createGain();
-        gainNode.gain.value = microphoneSensitivity;
-        setState('gainNode', gainNode);
-
-        // === Processing chain ===
-        // Microphone -> High-Pass -> Peak (clarity) -> High-Shelf -> Compressor -> Gain -> Output
-        // (hum/noise removal is already done by the browser's noiseSuppression)
-        source.connect(highPassFilter);
-        highPassFilter.connect(peakFilter);
-        peakFilter.connect(highShelf);
-        highShelf.connect(compressor);
-        compressor.connect(gainNode);
-
-        // Create processed stream
-        const processedStream = audioContext.createMediaStreamDestination();
-        gainNode.connect(processedStream);
-
-        // Store noise gate instance
-        const noiseGate = new NoiseGate(-40, 100, 300);
-        setState('noiseGate', noiseGate);
-
-        // Replace original stream
-        setState('localStream', processedStream.stream);
-    } catch (error) {
-        console.error('Error setting up audio processing:', error);
-    }
+    setState('micStream', null);
+    setState('localStream', null);
+    setState('audioContext', null);
+    setState('gainNode', null);
+    setState('isMuted', false);
 }
 
-// Set microphone sensitivity
 export function setMicrophoneSensitivity(value) {
+    const clamped = Math.max(0, Math.min(2, value));
+    setState('microphoneSensitivity', clamped);
+
     const gainNode = getState('gainNode');
-    const audioContext = getState('audioContext');
-
-    const clampedValue = Math.max(0, Math.min(2, value)); // Clamp between 0 and 2
-    setState('microphoneSensitivity', clampedValue);
-
-    if (gainNode && audioContext) {
-        gainNode.gain.value = clampedValue;
-        console.log('Microphone sensitivity set to:', clampedValue);
-    }
+    if (gainNode) gainNode.gain.value = clamped;
 }
 
-// Adjust voice frequency boost for different voice types
-export function setVoiceFrequencyBoost(boost) {
-    const peakFilter = getState('peakFilter');
-    const highShelf = getState('highShelf');
+// Watch a stream and flag `speakingUsers[id]` while someone is talking.
+// Speech is detected by overall level plus the share of energy in the voice frequency range.
+export function startSpeakingDetector(id, stream) {
+    stopSpeakingDetector(id);
 
-    if (peakFilter && highShelf) {
-        // Clamp boost between -2 and 6 dB
-        const clampedBoost = Math.max(-2, Math.min(6, boost));
-        peakFilter.gain.value = clampedBoost;
-        highShelf.gain.value = clampedBoost * 0.5;
-        console.log('Voice frequency boost set to:', clampedBoost, 'dB');
-    }
-}
+    const { audioContext, voiceActivityDetectors, speakingUsers } = getSharedState();
+    const threshold = id === 'self' ? SELF_THRESHOLD : PEER_THRESHOLD;
 
-// Set up voice activity detection for local stream
-export function setupLocalVoiceActivityDetection() {
-    const { localStream } = getSharedState();
+    const source = audioContext.createMediaStreamSource(stream);
+    const analyser = new AnalyserNode(audioContext, { fftSize: FFT_SIZE, smoothingTimeConstant: 0.8 });
+    source.connect(analyser);
 
-    try {
-        // Create a dedicated audio context for local monitoring
-        const vadContext = new (window.AudioContext || window.webkitAudioContext)();
+    const binHz = audioContext.sampleRate / FFT_SIZE;
+    const firstVoiceBin = Math.floor(VOICE_RANGE_HZ[0] / binHz);
+    const lastVoiceBin = Math.floor(VOICE_RANGE_HZ[1] / binHz);
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    const detector = { source, analyser, frame: 0, silenceTimeout: null };
+    voiceActivityDetectors[id] = detector;
 
-        // Create analyser node with higher resolution for better spectral analysis
-        const analyser = vadContext.createAnalyser();
-        analyser.fftSize = 512;  // Increased from 256 for better frequency resolution
-        analyser.smoothingTimeConstant = 0.8;  // Smooth out sudden spikes
+    const tick = () => {
+        analyser.getByteFrequencyData(data);
 
-        // Create source from the local stream
-        const source = vadContext.createMediaStreamSource(localStream);
-        source.connect(analyser);
-
-        // Store the voice activity detector with Discord-like settings
-        setState('localVoiceActivityDetector', {
-            analyser: analyser,
-            dataArray: new Uint8Array(analyser.frequencyBinCount),
-            frequencyData: new Uint8Array(analyser.frequencyBinCount),
-            threshold: 8,  // Very sensitive - filters handle noise
-            voiceFrequencyThreshold: 20,  // Minimum energy in voice frequencies (300-3000Hz)
-            silenceTimeout: null,
-            context: vadContext,
-            // Voice detection uses multiple criteria like Discord
-            useSpectralAnalysis: true
+        let total = 0;
+        let voice = 0;
+        data.forEach((level, bin) => {
+            total += level;
+            if (bin >= firstVoiceBin && bin <= lastVoiceBin) voice += level;
         });
-
-        // Start monitoring voice activity
-        monitorLocalVoiceActivity();
-    } catch (error) {
-        console.error('Error setting up local voice activity detection:', error);
-    }
-}
-
-// Monitor voice activity for local user with advanced spectral analysis
-function monitorLocalVoiceActivity() {
-    const vad = getState('localVoiceActivityDetector');
-    if (!vad) return;
-
-    let logCounter = 0;
-
-    const checkActivity = () => {
-        try {
-            vad.analyser.getByteFrequencyData(vad.dataArray);
-
-            let isSpeaking = false;
-
-            if (vad.useSpectralAnalysis) {
-                // Advanced spectral analysis - check voice frequency ranges
-                // Voice frequencies: 300Hz-3000Hz (typical speech range)
-                // For 512 FFT at 48kHz: each bin = 48000/512 = 93.75Hz
-
-                const voiceStart = Math.floor(300 / 93.75);  // Bin ~3
-                const voiceEnd = Math.floor(3000 / 93.75);   // Bin ~32
-
-                let voiceEnergy = 0;
-                let totalEnergy = 0;
-
-                // Calculate energy in different frequency ranges
-                for (let i = 0; i < vad.dataArray.length; i++) {
-                    totalEnergy += vad.dataArray[i];
-                    if (i >= voiceStart && i <= voiceEnd) {
-                        voiceEnergy += vad.dataArray[i];
-                    }
-                }
-
-                const average = totalEnergy / vad.dataArray.length;
-                const voiceRatio = voiceEnergy / Math.max(1, totalEnergy);
-
-                // Discord-like criteria: check both overall level and voice frequency presence
-                isSpeaking = average > vad.threshold && voiceRatio > 0.4;
-
-                logCounter++;
-                if (logCounter % 30 === 0) {
-                    console.log(`Local VAD: avg=${average.toFixed(1)}, voice-ratio=${voiceRatio.toFixed(2)}, speaking=${isSpeaking}`);
-                }
-            } else {
-                // Fallback to simple average
-                let sum = 0;
-                for (let i = 0; i < vad.dataArray.length; i++) {
-                    sum += vad.dataArray[i];
-                }
-                const average = sum / vad.dataArray.length;
-                isSpeaking = average > vad.threshold;
-            }
-
-            const { speakingUsers } = getSharedState();
-
-            if (isSpeaking) {
-                if (!speakingUsers['self']) {
-                    console.log('You started speaking');
-                    speakingUsers['self'] = true;
-                    updateParticipantsList();
-                }
-                if (vad.silenceTimeout) {
-                    clearTimeout(vad.silenceTimeout);
-                    vad.silenceTimeout = null;
-                }
-            } else {
-                if (speakingUsers['self'] && !vad.silenceTimeout) {
-                    vad.silenceTimeout = setTimeout(() => {
-                        if (speakingUsers['self']) {
-                            console.log('You stopped speaking');
-                            delete speakingUsers['self'];
-                            updateParticipantsList();
-                        }
-                        vad.silenceTimeout = null;
-                    }, 500);
-                }
-            }
-
-            requestAnimationFrame(checkActivity);
-        } catch (error) {
-            console.error('Error monitoring local voice activity:', error);
-        }
-    };
-
-    checkActivity();
-}
-
-// Set up voice activity detection for a peer with advanced spectral analysis
-export function setupVoiceActivityDetection(userId, stream) {
-    const { audioContext, voiceActivityDetectors } = getSharedState();
-
-    try {
-        let vadContext = audioContext;
-        if (!vadContext) {
-            vadContext = new (window.AudioContext || window.webkitAudioContext)();
-        }
-
-        // Higher resolution analyser for better peer detection
-        const analyser = vadContext.createAnalyser();
-        analyser.fftSize = 512;
-        analyser.smoothingTimeConstant = 0.8;
-
-        const source = vadContext.createMediaStreamSource(stream);
-        source.connect(analyser);
-
-        // Discord-like peer VAD settings
-        voiceActivityDetectors[userId] = {
-            analyser: analyser,
-            dataArray: new Uint8Array(analyser.frequencyBinCount),
-            threshold: 12,  // Slightly higher for peer (network latency, compression effects)
-            voiceFrequencyThreshold: 25,
-            silenceTimeout: null,
-            useSpectralAnalysis: true
-        };
-
-        monitorVoiceActivity(userId);
-    } catch (error) {
-        console.error('Error setting up voice activity detection:', error);
-    }
-}
-
-// Monitor voice activity for a peer with spectral analysis
-function monitorVoiceActivity(userId) {
-    const { voiceActivityDetectors, speakingUsers } = getSharedState();
-    const vad = voiceActivityDetectors[userId];
-    if (!vad) return;
-
-    const checkActivity = () => {
-        vad.analyser.getByteFrequencyData(vad.dataArray);
-
-        let isSpeaking = false;
-
-        if (vad.useSpectralAnalysis) {
-            // Spectral analysis for peers (same voice frequency detection)
-            const voiceStart = Math.floor(300 / 93.75);
-            const voiceEnd = Math.floor(3000 / 93.75);
-
-            let voiceEnergy = 0;
-            let totalEnergy = 0;
-
-            for (let i = 0; i < vad.dataArray.length; i++) {
-                totalEnergy += vad.dataArray[i];
-                if (i >= voiceStart && i <= voiceEnd) {
-                    voiceEnergy += vad.dataArray[i];
-                }
-            }
-
-            const average = totalEnergy / vad.dataArray.length;
-            const voiceRatio = voiceEnergy / Math.max(1, totalEnergy);
-
-            isSpeaking = average > vad.threshold && voiceRatio > 0.4;
-        } else {
-            let sum = 0;
-            for (let i = 0; i < vad.dataArray.length; i++) {
-                sum += vad.dataArray[i];
-            }
-            const average = sum / vad.dataArray.length;
-            isSpeaking = average > vad.threshold;
-        }
+        const isSpeaking = total / data.length > threshold && voice / Math.max(1, total) > VOICE_RATIO_THRESHOLD;
 
         if (isSpeaking) {
-            if (!speakingUsers[userId]) {
-                speakingUsers[userId] = true;
+            clearTimeout(detector.silenceTimeout);
+            detector.silenceTimeout = null;
+            if (!speakingUsers[id]) {
+                speakingUsers[id] = true;
                 updateParticipantsList();
             }
-            if (vad.silenceTimeout) {
-                clearTimeout(vad.silenceTimeout);
-                vad.silenceTimeout = null;
-            }
-        } else {
-            if (speakingUsers[userId] && !vad.silenceTimeout) {
-                vad.silenceTimeout = setTimeout(() => {
-                    if (speakingUsers[userId]) {
-                        delete speakingUsers[userId];
-                        updateParticipantsList();
-                    }
-                    vad.silenceTimeout = null;
-                }, 500);
-            }
+        } else if (speakingUsers[id] && !detector.silenceTimeout) {
+            detector.silenceTimeout = setTimeout(() => {
+                detector.silenceTimeout = null;
+                delete speakingUsers[id];
+                updateParticipantsList();
+            }, SILENCE_HOLD_MS);
         }
 
-        requestAnimationFrame(checkActivity);
+        detector.frame = requestAnimationFrame(tick);
     };
+    tick();
+}
 
-    checkActivity();
+export function stopSpeakingDetector(id) {
+    const { voiceActivityDetectors, speakingUsers } = getSharedState();
+    const detector = voiceActivityDetectors[id];
+    if (!detector) return;
+
+    cancelAnimationFrame(detector.frame);
+    clearTimeout(detector.silenceTimeout);
+    detector.source.disconnect();
+    detector.analyser.disconnect();
+
+    delete voiceActivityDetectors[id];
+    delete speakingUsers[id];
 }

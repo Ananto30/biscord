@@ -1,30 +1,24 @@
 // Shared application state accessible across modules
 const state = {
     socket: null,
-    localStream: null,
-    peerConnections: {},
-    isMuted: false,
-    isConnected: false,
+    roomId: null,
     userId: null,
-    reconnectionTimers: {},
-    pendingIceCandidates: {},
+    isConnected: false,
+    isMuted: false,
+    micStream: null, // raw microphone stream
+    localStream: null, // processed stream sent to peers
     audioContext: null,
     gainNode: null,
     microphoneSensitivity: 1.5,
-    voiceActivityDetectors: {},
-    speakingUsers: {},
-    localVoiceActivityDetector: null,
-    roomId: null,
-    latencyCheckInterval: null,
-    serverLatency: 0
+    peerConnections: {},
+    reconnectionTimers: {},
+    pendingIceCandidates: {},
+    voiceActivityDetectors: {}, // keyed by peer id, or 'self'
+    speakingUsers: {}
 };
 
 export function getSharedState() {
     return state;
-}
-
-export function updateState(updates) {
-    Object.assign(state, updates);
 }
 
 export function getState(key) {

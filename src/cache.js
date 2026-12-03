@@ -19,17 +19,6 @@ export const socketUserCache = new Map();
 // Structure: { socketId: roomId }
 export const socketRoomCache = new Map();
 
-// Track pending file save operations
-export let roomsSaveQueued = false;
-
-/**
- * Get all user IDs in a room
- */
-export function getRoomUsers(roomId) {
-    const room = roomsCache.get(roomId);
-    return room ? Array.from(room.userIds) : [];
-}
-
 /**
  * Get all socket IDs for users in a room
  */
@@ -224,18 +213,4 @@ export function cleanupStaleRooms() {
     }
 
     return cleaned;
-}
-
-/**
- * Set the roomsSaveQueued flag
- */
-export function setRoomsSaveQueued(value) {
-    roomsSaveQueued = value;
-}
-
-/**
- * Get the roomsSaveQueued flag
- */
-export function getRoomsSaveQueued() {
-    return roomsSaveQueued;
 }

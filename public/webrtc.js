@@ -1,26 +1,23 @@
-// WebRTC peer connection management
-import { setupVoiceActivityDetection as setupVAD } from './audio.js';
+// WebRTC peer connection management (full mesh, one connection per peer)
+import { startSpeakingDetector, stopSpeakingDetector } from './audio.js';
 import { getSharedState } from './shared-state.js';
 import { updateParticipantsList } from './ui.js';
 
-export const configuration = {
+// TODO: add a TURN server for users behind symmetric NATs (see TODO.md)
+const configuration = {
     iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun2.l.google.com:19302' },
-        { urls: 'stun:stun3.l.google.com:19302' },
-        { urls: 'stun:stun4.l.google.com:19302' }
+        { urls: 'stun:stun1.l.google.com:19302' }
     ],
-    iceCandidatePoolSize: 10,
-    bundlePolicy: 'max-bundle',
-    rtcpMuxPolicy: 'require'
+    bundlePolicy: 'max-bundle'
 };
 
 // Opus at 64 kbps mono is Discord's default voice bitrate; browsers default to ~32 kbps.
 const VOICE_MAX_BITRATE = 64000;
+const RECONNECT_DELAY_MS = 5000;
 
 // Raise Opus bitrate and mark the track as speech. Needs a negotiated sender, so call once connected.
-export async function applyAudioSenderQuality(pc) {
+async function applyAudioSenderQuality(pc) {
     for (const sender of pc.getSenders()) {
         if (sender.track?.kind !== 'audio') continue;
 
@@ -28,12 +25,12 @@ export async function applyAudioSenderQuality(pc) {
 
         try {
             const params = sender.getParameters();
-            if (!params.encodings || params.encodings.length === 0) {
-                params.encodings = [{}];
-            }
-            params.encodings[0].maxBitrate = VOICE_MAX_BITRATE;
-            params.encodings[0].priority = 'high';
-            params.encodings[0].networkPriority = 'high';
+            params.encodings = params.encodings?.length ? params.encodings : [{}];
+            Object.assign(params.encodings[0], {
+                maxBitrate: VOICE_MAX_BITRATE,
+                priority: 'high',
+                networkPriority: 'high'
+            });
             await sender.setParameters(params);
         } catch (error) {
             console.warn('Could not set audio sender parameters:', error);
@@ -41,36 +38,35 @@ export async function applyAudioSenderQuality(pc) {
     }
 }
 
-// Process pending ICE candidates after remote description is set
-export async function processPendingIceCandidates(userId) {
-    const { pendingIceCandidates, peerConnections } = getSharedState();
-    const candidates = pendingIceCandidates[userId];
-
-    if (!candidates || candidates.length === 0) {
-        return;
-    }
-
-    const pc = peerConnections[userId];
-
-    if (pc && pc.remoteDescription) {
-        for (const candidate of candidates) {
-            try {
-                await pc.addIceCandidate(new RTCIceCandidate(candidate));
-            } catch (error) {
-                console.error('Error adding pending ICE candidate:', error);
-            }
-        }
-    }
-
-    // Clear the pending candidates
-    delete pendingIceCandidates[userId];
+function clearReconnectTimer(userId) {
+    const { reconnectionTimers } = getSharedState();
+    clearTimeout(reconnectionTimers[userId]);
+    delete reconnectionTimers[userId];
 }
 
-// Create peer connection
-export function createPeerConnection(userId, isInitiator) {
-    const { socket, localStream, peerConnections, reconnectionTimers, voiceActivityDetectors, speakingUsers } = getSharedState();
+async function sendOffer(pc, userId, options) {
+    const { socket } = getSharedState();
+    await pc.setLocalDescription(await pc.createOffer(options));
+    socket.emit('offer', { offer: pc.localDescription, to: userId });
+}
 
-    // Check if connection already exists
+// Apply ICE candidates that arrived before the remote description was set
+export async function processPendingIceCandidates(userId) {
+    const { pendingIceCandidates, peerConnections } = getSharedState();
+    const candidates = pendingIceCandidates[userId] ?? [];
+    delete pendingIceCandidates[userId];
+
+    for (const candidate of candidates) {
+        await peerConnections[userId]?.addIceCandidate(candidate).catch((error) => {
+            console.error('Error adding pending ICE candidate:', error);
+        });
+    }
+}
+
+// Create (or return the existing) peer connection. The initiator sends the offer.
+export function createPeerConnection(userId, isInitiator) {
+    const { socket, localStream, peerConnections, reconnectionTimers } = getSharedState();
+
     if (peerConnections[userId]) {
         return peerConnections[userId];
     }
@@ -78,184 +74,74 @@ export function createPeerConnection(userId, isInitiator) {
     const pc = new RTCPeerConnection(configuration);
     peerConnections[userId] = pc;
 
-    // Add local stream to peer connection (Opus is already the browsers' default audio codec)
-    if (localStream) {
-        const audioTracks = localStream.getAudioTracks();
-        if (audioTracks.length > 0) {
-            audioTracks.forEach((track) => {
-                pc.addTrack(track, localStream);
-            });
-        } else {
-            console.warn('❌ No audio tracks found in local stream for peer:', userId);
-        }
-    } else {
-        console.warn('❌ Local stream is NULL when creating peer connection for:', userId);
-    }
+    localStream.getAudioTracks().forEach((track) => pc.addTrack(track, localStream));
 
-    // Handle incoming stream
-    pc.ontrack = (event) => {
-        if (event.track.kind !== 'audio') {
-            console.warn('Ignoring non-audio track from:', userId);
-            return;
-        }
+    pc.ontrack = ({ track, streams }) => {
+        if (track.kind !== 'audio') return;
 
-        const remoteAudio = new Audio();
-        remoteAudio.srcObject = event.streams[0];
-        remoteAudio.autoplay = true;
+        const audio = new Audio();
+        audio.srcObject = streams[0];
+        audio.play().catch((error) => console.error('Error playing audio from', userId, ':', error));
 
-        remoteAudio.play().catch(e => console.error('Error playing audio from', userId, ':', e));
-
-        // Set up voice activity detection for this peer
-        setupVAD(userId, event.streams[0]);
+        startSpeakingDetector(userId, streams[0]);
     };
 
-    // Handle ICE candidates
-    pc.onicecandidate = (event) => {
-        if (event.candidate) {
-            socket.emit('ice-candidate', {
-                candidate: event.candidate,
-                to: userId
-            });
+    pc.onicecandidate = ({ candidate }) => {
+        if (candidate) {
+            socket.emit('ice-candidate', { candidate, to: userId });
         }
     };
 
-    // Handle connection state changes
     pc.onconnectionstatechange = () => {
-        if (pc.connectionState === 'connected') {
-            // Clear any pending reconnection attempts
-            if (reconnectionTimers[userId]) {
-                clearTimeout(reconnectionTimers[userId]);
-                delete reconnectionTimers[userId];
-            }
-            applyAudioSenderQuality(pc);
-            updateParticipantsList();
-        } else if (pc.connectionState === 'failed') {
-            attemptReconnection(userId);
-        } else if (pc.connectionState === 'closed') {
-            cleanupPeerConnection(userId);
+        switch (pc.connectionState) {
+            case 'connected':
+                clearReconnectTimer(userId);
+                applyAudioSenderQuality(pc);
+                updateParticipantsList();
+                break;
+            case 'disconnected':
+                // Often recovers on its own, so wait before restarting ICE
+                reconnectionTimers[userId] ??= setTimeout(() => attemptReconnection(userId), RECONNECT_DELAY_MS);
+                break;
+            case 'failed':
+                attemptReconnection(userId);
+                break;
+            case 'closed':
+                cleanupPeerConnection(userId);
+                break;
         }
     };
 
-    // Handle ICE connection state changes
-    pc.oniceconnectionstatechange = () => {
-        if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
-            // Clear any pending reconnection attempts
-            if (reconnectionTimers[userId]) {
-                clearTimeout(reconnectionTimers[userId]);
-                delete reconnectionTimers[userId];
-            }
-        } else if (pc.iceConnectionState === 'disconnected') {
-            // Give it some time to reconnect automatically before taking action
-            if (!reconnectionTimers[userId]) {
-                reconnectionTimers[userId] = setTimeout(() => {
-                    if (pc.iceConnectionState === 'disconnected' || pc.iceConnectionState === 'failed') {
-                        attemptReconnection(userId);
-                    }
-                }, 5000); // Wait 5 seconds before attempting reconnection
-            }
-        } else if (pc.iceConnectionState === 'failed') {
-            attemptReconnection(userId);
-        }
-    };
-
-    // If we're the initiator, create and send offer
     if (isInitiator) {
-        // Create offer immediately after adding tracks
-        setTimeout(async () => {
-            try {
-                const offer = await pc.createOffer({
-                    offerToReceiveAudio: true,
-                    offerToReceiveVideo: false,
-                    voiceActivityDetection: true
-                });
-                await pc.setLocalDescription(offer);
-                socket.emit('offer', { offer, to: userId });
-            } catch (error) {
-                console.error('❌ Error creating offer:', error);
-            }
-        }, 100);
+        sendOffer(pc, userId).catch((error) => console.error('Error creating offer:', error));
     }
 
     return pc;
 }
 
-// Attempt to reconnect to a peer
-export function attemptReconnection(userId) {
-    const { socket, peerConnections, reconnectionTimers } = getSharedState();
+// Try an ICE restart; if that fails, rebuild the connection from scratch
+function attemptReconnection(userId) {
+    const pc = getSharedState().peerConnections[userId];
+    if (!pc) return;
 
-    const pc = peerConnections[userId];
-    if (!pc) {
-        return;
-    }
+    clearReconnectTimer(userId);
 
-    // Clear any existing reconnection timer
-    if (reconnectionTimers[userId]) {
-        clearTimeout(reconnectionTimers[userId]);
-        delete reconnectionTimers[userId];
-    }
-
-    // Try ICE restart by creating a new offer
-    pc.createOffer({ iceRestart: true })
-        .then(offer => {
-            return pc.setLocalDescription(offer);
-        })
-        .then(() => {
-            socket.emit('offer', { offer: pc.localDescription, to: userId });
-        })
-        .catch(error => {
-            console.error('Error during ICE restart for', userId, ':', error);
-            // If ICE restart fails, try recreating the entire connection
-            recreatePeerConnection(userId);
-        });
+    sendOffer(pc, userId, { iceRestart: true }).catch((error) => {
+        console.error('Error during ICE restart for', userId, ':', error);
+        cleanupPeerConnection(userId);
+        createPeerConnection(userId, true);
+        updateParticipantsList();
+    });
 }
 
-// Recreate a peer connection from scratch
-export function recreatePeerConnection(userId) {
-    const { peerConnections, reconnectionTimers } = getSharedState();
-
-    // Clean up old connection
-    if (peerConnections[userId]) {
-        peerConnections[userId].close();
-        delete peerConnections[userId];
-    }
-
-    // Clear any reconnection timer
-    if (reconnectionTimers[userId]) {
-        clearTimeout(reconnectionTimers[userId]);
-        delete reconnectionTimers[userId];
-    }
-
-    // Create new connection and initiate offer
-    createPeerConnection(userId, true);
-    updateParticipantsList();
-}
-
-// Clean up a peer connection
 export function cleanupPeerConnection(userId) {
-    const { peerConnections, reconnectionTimers, pendingIceCandidates, voiceActivityDetectors, speakingUsers } = getSharedState();
+    const { peerConnections, pendingIceCandidates } = getSharedState();
 
-    if (peerConnections[userId]) {
-        peerConnections[userId].close();
-        delete peerConnections[userId];
-    }
-
-    if (reconnectionTimers[userId]) {
-        clearTimeout(reconnectionTimers[userId]);
-        delete reconnectionTimers[userId];
-    }
-
-    if (pendingIceCandidates[userId]) {
-        delete pendingIceCandidates[userId];
-    }
-
-    if (voiceActivityDetectors[userId]) {
-        voiceActivityDetectors[userId].analyser.disconnect();
-        delete voiceActivityDetectors[userId];
-    }
-
-    if (speakingUsers[userId]) {
-        delete speakingUsers[userId];
-    }
+    peerConnections[userId]?.close();
+    delete peerConnections[userId];
+    delete pendingIceCandidates[userId];
+    clearReconnectTimer(userId);
+    stopSpeakingDetector(userId);
 
     updateParticipantsList();
 }

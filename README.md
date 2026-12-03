@@ -87,19 +87,18 @@ The server will start on `http://localhost:3001`
 
 **Client → Server:**
 
-* `join-room`: Join a specific room
-* `offer`: Send WebRTC offer to peer
-* `answer`: Send WebRTC answer to peer
-* `ice-candidate`: Send ICE candidate to peer
+* `join-room`: Join a room (`{ roomId, userId }`)
+* `leave-room`: Leave the current room
+* `offer` / `answer` / `ice-candidate`: WebRTC signaling, relayed to the peer in `to`
+* `chat-message`: Send a chat message to the current room
+* `ping`: Latency check, answered through the acknowledgement callback
 
 **Server → Client:**
 
-* `existing-users`: List of users already in the room
-* `user-joined`: New user joined the room
-* `user-left`: User left the room
-* `offer`: Receive WebRTC offer
-* `answer`: Receive WebRTC answer
-* `ice-candidate`: Receive ICE candidate
+* `existing-users`: Socket IDs already in the room
+* `user-joined` / `user-left`: A peer joined or left the room
+* `offer` / `answer` / `ice-candidate`: Relayed WebRTC signaling (with `from`)
+* `chat-message`: Chat message from another user
 
 ## Analytics Dashboard
 
@@ -136,11 +135,11 @@ For production deployment:
 
 ## Notes
 
-* WebRTC connections are peer-to-peer (no media goes through the server)
-* STUN servers are used for NAT traversal
-* For production, consider adding TURN servers for better connectivity
-* Each room can support multiple participants
+* WebRTC connections are peer-to-peer (no media goes through the server), one connection per pair of participants, which suits rooms of fewer than ~10 people
+* Voice is sent as Opus at 64 kbps mono
+* STUN servers are used for NAT traversal; TURN is not set up yet
 * Rooms are automatically cleaned up when empty
+* See [TODO.md](TODO.md) for planned work (TURN server, scaling beyond mesh)
 
 ## Contributing
 

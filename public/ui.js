@@ -1,287 +1,153 @@
 // UI management and DOM interactions
 import { getSharedState, setState } from './shared-state.js';
 
-// DOM elements cache
-let domElements = null;
+let elements = null;
 
-function getDOMElements() {
-    if (domElements) return domElements;
-
-    domElements = {
+export function getDOMElements() {
+    elements ??= {
         joinBtn: document.getElementById('join-btn'),
         muteBtn: document.getElementById('mute-btn'),
         leaveBtn: document.getElementById('leave-btn'),
+        copyBtn: document.getElementById('copy-btn'),
         connectionStatus: document.getElementById('connection-status'),
+        statusIndicator: document.getElementById('status-indicator'),
         participantCount: document.getElementById('participant-count'),
         participantsList: document.getElementById('participants-list'),
         roomIdDisplay: document.getElementById('room-id'),
-        roomUrlInput: document.getElementById('room-url'),
-        copyBtn: document.getElementById('copy-btn'),
         chatInput: document.getElementById('chat-input'),
         sendBtn: document.getElementById('send-btn'),
-        statusIndicator: document.getElementById('status-indicator'),
-        menuToggle: document.getElementById('menu-toggle'),
-        sidebar: document.getElementById('sidebar'),
-        appMain: document.querySelector('.app-main'),
         sensitivitySlider: document.getElementById('sensitivity-slider'),
         sensitivityValue: document.getElementById('sensitivity-value')
     };
-
-    return domElements;
+    return elements;
 }
 
-// Update UI state
+// Reflect connection and mute state in the controls
 export function updateUI() {
-    const { isConnected } = getSharedState();
-    const { joinBtn, leaveBtn, muteBtn, chatInput, sendBtn, sensitivitySlider } = getDOMElements();
+    const { isConnected, isMuted } = getSharedState();
+    const { joinBtn, leaveBtn, muteBtn, chatInput, sendBtn, sensitivitySlider, connectionStatus, statusIndicator } =
+        getDOMElements();
 
-    joinBtn.disabled = isConnected;
     joinBtn.style.display = isConnected ? 'none' : 'block';
-
-    leaveBtn.disabled = !isConnected;
     leaveBtn.style.display = isConnected ? 'block' : 'none';
+    leaveBtn.disabled = !isConnected;
 
-    muteBtn.disabled = !isConnected;
-    chatInput.disabled = !isConnected;
-    sendBtn.disabled = !isConnected;
+    [muteBtn, chatInput, sendBtn, sensitivitySlider].forEach((el) => {
+        el.disabled = !isConnected;
+    });
 
-    // Enable/disable sensitivity slider
-    if (sensitivitySlider) {
-        sensitivitySlider.disabled = !isConnected;
-    }
+    muteBtn.textContent = isMuted ? '🔇' : '🎤';
+    muteBtn.title = isMuted ? 'Unmute' : 'Mute';
+    muteBtn.classList.toggle('muted', isMuted);
+
+    connectionStatus.textContent = isConnected ? 'Connected' : 'Disconnected';
+    connectionStatus.classList.toggle('text-green-500', isConnected);
+    connectionStatus.classList.toggle('font-semibold', isConnected);
+    statusIndicator.classList.toggle('bg-green-500', isConnected);
+    statusIndicator.classList.toggle('bg-neutral-500', !isConnected);
 }
 
-// Update participants list
+function participantRow(label, isSpeaking) {
+    const style = isSpeaking ? 'bg-green-600 text-white' : 'text-neutral-100 hover:bg-neutral-800';
+    return `<div class="px-2 py-2 rounded-md text-sm flex items-center gap-2 transition-colors cursor-default ${style}">
+        <span class="text-base">👤</span>
+        <span>${label}</span>
+    </div>`;
+}
+
 export function updateParticipantsList() {
     const { isConnected, peerConnections, speakingUsers } = getSharedState();
     const { participantCount, participantsList } = getDOMElements();
 
     const peerIds = Object.keys(peerConnections);
-    const totalParticipants = isConnected ? peerIds.length + 1 : 0;
+    participantCount.textContent = isConnected ? peerIds.length + 1 : 0;
 
-    // Update participant count badge
-    const countBadge = document.querySelector('.participant-badge');
-    if (countBadge) {
-        countBadge.textContent = totalParticipants;
-    }
-
-    participantCount.textContent = totalParticipants;
-
-    if (totalParticipants === 0) {
+    if (!isConnected) {
         participantsList.innerHTML = '<div class="text-sm text-neutral-600">Connect to see participants</div>';
-    } else {
-        let html = '';
-        if (isConnected) {
-            const isSpeaking = speakingUsers['self'] ? 'bg-green-600 text-white' : 'text-neutral-100 hover:bg-neutral-800';
-            html += `<div class="px-2 py-2 rounded-md text-sm text-neutral-100 flex items-center gap-2 transition-colors cursor-default ${isSpeaking}">
-                <span class="text-base">👤</span>
-                <span>You</span>
-            </div>`;
-        }
-        peerIds.forEach(peerId => {
-            const isSpeaking = speakingUsers[peerId] ? 'bg-green-600 text-white' : 'text-neutral-100 hover:bg-neutral-800';
-            html += `<div class="px-2 py-2 rounded-md text-sm text-neutral-100 flex items-center gap-2 transition-colors cursor-default ${isSpeaking}" data-peer-id="${peerId}">
-                <span class="text-base">👤</span>
-                <span>User ${peerId.substring(0, 6)}</span>
-            </div>`;
-        });
-        participantsList.innerHTML = html;
+        return;
     }
+
+    participantsList.innerHTML =
+        participantRow('You', speakingUsers.self) +
+        peerIds.map((id) => participantRow(`User ${id.substring(0, 6)}`, speakingUsers[id])).join('');
 }
 
-// Toggle mute
 export function toggleMute() {
     const { localStream } = getSharedState();
-    let { isMuted } = getSharedState();
-    const { muteBtn } = getDOMElements();
+    const track = localStream?.getAudioTracks()[0];
+    if (!track) return;
 
-    if (localStream) {
-        const audioTrack = localStream.getAudioTracks()[0];
-        audioTrack.enabled = !audioTrack.enabled;
-        isMuted = !audioTrack.enabled;
-        setState('isMuted', isMuted);
-
-        const icon = muteBtn.querySelector('.icon');
-        if (icon) {
-            icon.textContent = isMuted ? '🔇' : '🔊';
-        }
-        muteBtn.classList.toggle('muted', isMuted);
-        muteBtn.title = isMuted ? 'Unmute' : 'Mute';
-    }
+    track.enabled = !track.enabled;
+    setState('isMuted', !track.enabled);
+    updateUI();
 }
 
-// Share room URL via messaging apps
-export function copyRoomUrl() {
-    const { roomUrlInput, copyBtn } = getDOMElements();
-    const roomUrl = roomUrlInput.value;
-    const message = `Join my voice chat room: ${roomUrl}`;
+const SHARE_TARGETS = [
+    { label: '💬 WhatsApp', href: (url, text) => `https://wa.me/?text=${text}` },
+    { label: '✈️ Telegram', href: (url, text) => `https://t.me/share/url?url=${url}&text=${text}` },
+    { label: '𝕏 Twitter', href: (url, text) => `https://twitter.com/intent/tweet?text=${text}` },
+    { label: '✉️ Email', href: (url, text) => `mailto:?subject=Voice%20Chat%20Room&body=${text}`, sameTab: true }
+];
 
-    // Create share menu
-    const shareMenu = document.createElement('div');
-    shareMenu.className = 'fixed inset-0 bg-black/50 flex items-center justify-center z-50';
-    shareMenu.innerHTML = `
+const SHARE_BUTTON_CLASS =
+    'w-full px-4 py-3 bg-neutral-800 hover:bg-neutral-700 text-neutral-100 rounded-md text-sm transition-colors text-left block';
+
+// Show a menu for sharing the room link
+export function copyRoomUrl() {
+    const { copyBtn } = getDOMElements();
+    const roomUrl = window.location.href;
+    const url = encodeURIComponent(roomUrl);
+    const text = encodeURIComponent(`Join my voice chat room: ${roomUrl}`);
+
+    const links = SHARE_TARGETS.map(
+        (target) => `<a class="${SHARE_BUTTON_CLASS}" href="${target.href(url, text)}"
+            ${target.sameTab ? '' : 'target="_blank" rel="noopener"'}>${target.label}</a>`
+    ).join('');
+
+    const menu = document.createElement('div');
+    menu.className = 'fixed inset-0 bg-black/50 flex items-center justify-center z-50';
+    menu.innerHTML = `
         <div class="bg-neutral-900 border border-neutral-800 rounded-lg p-4 max-w-sm w-full mx-4">
             <h3 class="text-sm font-semibold text-neutral-100 mb-4">Share Room</h3>
             <div class="space-y-2">
-                <button class="share-option w-full px-4 py-3 bg-neutral-800 hover:bg-neutral-700 text-neutral-100 rounded-md text-sm transition-colors text-left" data-app="whatsapp">
-                    💬 WhatsApp
-                </button>
-                <button class="share-option w-full px-4 py-3 bg-neutral-800 hover:bg-neutral-700 text-neutral-100 rounded-md text-sm transition-colors text-left" data-app="messenger">
-                    👤 Messenger
-                </button>
-                <button class="share-option w-full px-4 py-3 bg-neutral-800 hover:bg-neutral-700 text-neutral-100 rounded-md text-sm transition-colors text-left" data-app="telegram">
-                    ✈️ Telegram
-                </button>
-                <button class="share-option w-full px-4 py-3 bg-neutral-800 hover:bg-neutral-700 text-neutral-100 rounded-md text-sm transition-colors text-left" data-app="twitter">
-                    𝕏 Twitter
-                </button>
-                <button class="share-option w-full px-4 py-3 bg-neutral-800 hover:bg-neutral-700 text-neutral-100 rounded-md text-sm transition-colors text-left" data-app="email">
-                    ✉️ Email
-                </button>
-                <button class="share-option w-full px-4 py-3 bg-neutral-800 hover:bg-neutral-700 text-neutral-100 rounded-md text-sm transition-colors text-left" data-app="copy">
-                    📋 Copy Link
-                </button>
+                ${links}
+                <button class="${SHARE_BUTTON_CLASS}" data-action="copy">📋 Copy Link</button>
             </div>
-            <button class="close-share w-full mt-3 px-4 py-2 bg-neutral-700 hover:bg-neutral-600 text-neutral-100 rounded-md text-sm transition-colors">
+            <button class="w-full mt-3 px-4 py-2 bg-neutral-700 hover:bg-neutral-600 text-neutral-100 rounded-md text-sm transition-colors" data-action="close">
                 Close
             </button>
         </div>
     `;
+    document.body.appendChild(menu);
 
-    document.body.appendChild(shareMenu);
+    menu.addEventListener('click', async (e) => {
+        const action = e.target.closest('[data-action]')?.dataset.action;
+        const clickedBackdrop = e.target === menu;
+        const clickedLink = e.target.closest('a');
 
-    // Handle share options
-    shareMenu.querySelectorAll('.share-option').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const app = btn.getAttribute('data-app');
-            const encodedMessage = encodeURIComponent(message);
+        if (action === 'copy') {
+            await navigator.clipboard.writeText(roomUrl);
+            const originalTitle = copyBtn.title;
+            copyBtn.title = 'Copied!';
+            copyBtn.style.color = '#23a55a';
+            setTimeout(() => {
+                copyBtn.title = originalTitle;
+                copyBtn.style.color = '';
+            }, 2000);
+        }
 
-            switch (app) {
-                case 'whatsapp':
-                    window.open(`https://wa.me/?text=${encodedMessage}`, '_blank');
-                    break;
-                case 'messenger':
-                    window.open(`https://www.facebook.com/dialog/send?app_id=YOUR_APP_ID&link=${encodeURIComponent(roomUrl)}&redirect_uri=${encodeURIComponent(roomUrl)}`, '_blank');
-                    break;
-                case 'telegram':
-                    window.open(`https://t.me/share/url?url=${encodeURIComponent(roomUrl)}&text=${encodedMessage}`, '_blank');
-                    break;
-                case 'twitter':
-                    window.open(`https://twitter.com/intent/tweet?text=${encodedMessage}`, '_blank');
-                    break;
-                case 'email':
-                    window.location.href = `mailto:?subject=Voice Chat Room&body=${encodedMessage}`;
-                    break;
-                case 'copy':
-                    roomUrlInput.select();
-                    document.execCommand('copy');
-                    const originalTitle = copyBtn.title;
-                    copyBtn.title = 'Copied!';
-                    copyBtn.style.color = '#23a55a';
-                    setTimeout(() => {
-                        copyBtn.title = originalTitle;
-                        copyBtn.style.color = '';
-                    }, 2000);
-                    break;
-            }
-            shareMenu.remove();
-        });
-    });
-
-    // Handle close button
-    shareMenu.querySelector('.close-share').addEventListener('click', () => {
-        shareMenu.remove();
-    });
-
-    // Close on background click
-    shareMenu.addEventListener('click', (e) => {
-        if (e.target === shareMenu) {
-            shareMenu.remove();
+        if (action || clickedBackdrop || clickedLink) {
+            menu.remove();
         }
     });
 }
 
-// Initialize mobile menu
-export function initializeMobileMenu() {
-    const { menuToggle, sidebar, appMain } = getDOMElements();
-
-    if (!menuToggle || !sidebar || !appMain) return;
-
-    menuToggle.addEventListener('click', () => {
-        sidebar.classList.toggle('mobile-open');
-        appMain.classList.toggle('sidebar-open');
-    });
-
-    // Close sidebar when clicking overlay
-    appMain.addEventListener('click', (e) => {
-        if (appMain.classList.contains('sidebar-open') && !sidebar.contains(e.target)) {
-            sidebar.classList.remove('mobile-open');
-            appMain.classList.remove('sidebar-open');
-        }
-    });
-}
-
-// Initialize sensitivity slider
 export function initializeSensitivitySlider(setMicrophoneSensitivity) {
     const { sensitivitySlider, sensitivityValue } = getDOMElements();
-
-    if (!sensitivitySlider) return;
 
     sensitivitySlider.addEventListener('input', (e) => {
         const value = parseFloat(e.target.value);
         setMicrophoneSensitivity(value);
-        if (sensitivityValue) {
-            sensitivityValue.textContent = value.toFixed(1) + 'x';
-        }
+        sensitivityValue.textContent = value.toFixed(1) + 'x';
     });
-}
-
-// Get room ID display element
-export function getRoomIdDisplay() {
-    return getDOMElements().roomIdDisplay;
-}
-
-// Get room URL input element
-export function getRoomUrlInput() {
-    return getDOMElements().roomUrlInput;
-}
-
-// Get connection status element
-export function getConnectionStatus() {
-    return getDOMElements().connectionStatus;
-}
-
-// Get status indicator element
-export function getStatusIndicator() {
-    return getDOMElements().statusIndicator;
-}
-
-// Get chat input element
-export function getChatInput() {
-    return getDOMElements().chatInput;
-}
-
-// Get send button
-export function getSendBtn() {
-    return getDOMElements().sendBtn;
-}
-
-// Get join button
-export function getJoinBtn() {
-    return getDOMElements().joinBtn;
-}
-
-// Get leave button
-export function getLeaveBtn() {
-    return getDOMElements().leaveBtn;
-}
-
-// Get mute button
-export function getMuteBtn() {
-    return getDOMElements().muteBtn;
-}
-
-// Get copy button
-export function getCopyBtn() {
-    return getDOMElements().copyBtn;
 }

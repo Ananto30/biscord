@@ -4,7 +4,10 @@
  */
 
 import fs from 'fs/promises';
-import { getRoomsSaveQueued, populateCache, serializeCache, setRoomsSaveQueued } from './cache.js';
+import { populateCache, serializeCache } from './cache.js';
+
+// Set while a debounced save is pending
+let saveQueued = false;
 
 /**
  * Load rooms data from file
@@ -43,17 +46,16 @@ export async function saveRoomsDataSync(roomsFile) {
 /**
  * Asynchronous save with debouncing for rooms data
  */
-export async function saveRoomsDataAsync(roomsFile) {
-    if (getRoomsSaveQueued()) return;
+export function saveRoomsDataAsync(roomsFile) {
+    if (saveQueued) return;
+    saveQueued = true;
 
-    setRoomsSaveQueued(true);
-
-    // Use setImmediate to defer to next tick
+    // Defer to the next tick so bursts of changes share one write
     setImmediate(async () => {
         try {
             await saveRoomsDataSync(roomsFile);
         } finally {
-            setRoomsSaveQueued(false);
+            saveQueued = false;
         }
     });
 }

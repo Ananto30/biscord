@@ -3,7 +3,7 @@
  * Handles all HTTP endpoints including analytics, auth, and APIs
  */
 
-import { getRoomInfo, userSocketsCache } from './cache.js';
+import { getRoomInfo, getUserInfo, roomsCache, userSocketsCache } from './cache.js';
 import { createToken, isAuthenticated } from './jwt.js';
 import {
     checkLoginAttempts,
@@ -111,7 +111,6 @@ export function registerRoutes(fastify) {
             return reply.code(401).send({ error: 'Unauthorized' });
         }
 
-        const { roomsCache } = await import('./cache.js');
         const rooms = [];
 
         roomsCache.forEach((roomData, roomId) => {
@@ -160,7 +159,6 @@ export function registerRoutes(fastify) {
         }
 
         const { userId } = request.params;
-        const { getUserInfo } = await import('./cache.js');
         const userInfo = getUserInfo(userId);
 
         if (userInfo.socketCount === 0) {

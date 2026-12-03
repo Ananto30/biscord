@@ -1,75 +1,52 @@
-// Import shared state
 import { getSharedState } from './shared-state.js';
 
 const chatInput = document.getElementById('chat-input');
 const chatMessages = document.getElementById('chat-messages');
 
-// Send message
+const WELCOME_HTML = `
+    <div class="welcome-message text-neutral-600">
+        <p class="text-sm">Welcome to Voice Chat! Connect to start talking and send messages. Share the url to invite others.</p>
+    </div>
+`;
+
 export function sendMessage() {
-    const { isConnected, socket, roomId } = getSharedState();
+    const { isConnected, socket } = getSharedState();
     const message = chatInput.value.trim();
+    if (!message || !isConnected) return;
 
-    if (message && isConnected) {
-        const timestamp = new Date().toISOString();
-
-        // Emit message to server
-        socket.emit('chat-message', { message, roomId, timestamp });
-
-        // Display own message
-        displayChatMessage(message, socket.id, timestamp, true);
-
-        // Clear input
-        chatInput.value = '';
-    }
+    socket.emit('chat-message', { message });
+    displayChatMessage(message, socket.id, new Date().toISOString(), true);
+    chatInput.value = '';
 }
 
-// Display chat message
 export function displayChatMessage(message, senderId, timestamp, isOwn) {
-    // Remove welcome message if it exists
-    const welcomeMsg = chatMessages.querySelector('.welcome-message');
-    if (welcomeMsg) {
-        welcomeMsg.remove();
-    }
+    chatMessages.querySelector('.welcome-message')?.remove();
 
-    const messageDiv = document.createElement('div');
-    messageDiv.className = `px-3 py-2 rounded-md bg-neutral-800 text-neutral-100 text-sm leading-relaxed max-w-xs w-fit`;
+    const time = new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-    const time = new Date(timestamp).toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit'
-    });
+    const sender = document.createElement('span');
+    sender.className = `font-semibold ${isOwn ? 'text-blue-500' : 'text-neutral-100'}`;
+    sender.textContent = isOwn ? 'You' : `User ${senderId.substring(0, 6)}`;
 
-    const senderName = isOwn ? 'You' : `User ${senderId.substring(0, 6)}`;
-    const senderColor = isOwn ? 'text-blue-500' : 'text-neutral-100';
+    const timeEl = document.createElement('span');
+    timeEl.className = 'text-neutral-500';
+    timeEl.textContent = time;
 
-    messageDiv.innerHTML = `
-        <div>
-            <div class="flex gap-2 mb-1 text-xs">
-                <span class="font-semibold ${senderColor}">${senderName}</span>
-                <span class="text-neutral-500">${time}</span>
-            </div>
-            <div class="text-neutral-100">${escapeHtml(message)}</div>
-        </div>
-    `;
+    const header = document.createElement('div');
+    header.className = 'flex gap-2 mb-1 text-xs';
+    header.append(sender, timeEl);
 
-    chatMessages.appendChild(messageDiv);
+    const body = document.createElement('div');
+    body.textContent = message;
 
-    // Scroll to bottom
+    const messageEl = document.createElement('div');
+    messageEl.className = 'px-3 py-2 rounded-md bg-neutral-800 text-neutral-100 text-sm leading-relaxed max-w-xs w-fit';
+    messageEl.append(header, body);
+
+    chatMessages.appendChild(messageEl);
     chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 
-// Escape HTML to prevent XSS
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
-
-// Clear chat messages on leave
 export function clearChatMessages() {
-    chatMessages.innerHTML = `
-         <div class="text-neutral-600">
-            <p class="text-sm">Welcome to Voice Chat! Connect to start talking and send messages. Share the url to invite others.</p>
-        </div>
-    `;
+    chatMessages.innerHTML = WELCOME_HTML;
 }
