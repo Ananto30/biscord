@@ -190,6 +190,11 @@
             window.location.href = '/analytics-login';
         }
 
+        // Room and user IDs are chosen by clients, so never put them in HTML unescaped
+        function escapeHtml(value) {
+            return String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
         // Helper to get auth token and add to fetch headers
         function getFetchHeaders(additionalHeaders = {}) {
             const headers = {
@@ -258,9 +263,9 @@
                 } else {
                     usersTbody.innerHTML = usersData.users.map(user => `
                         <tr>
-                            <td><span class="code">${user.userId}</span></td>
+                            <td><span class="code">${escapeHtml(user.userId)}</span></td>
                             <td><span class="pill ${user.socketCount > 0 ? 'pill-live' : ''}">${user.socketCount} active</span></td>
-                            <td>${user.sockets.map(s => `<span class="code">${s.substring(0, 8)}</span>`).join(' ')}</td>
+                            <td>${user.sockets.map(s => `<span class="code">${escapeHtml(s.substring(0, 8))}</span>`).join(' ')}</td>
                         </tr>
                     `).join('');
                 }
@@ -292,9 +297,9 @@
                 } else {
                     roomsTbody.innerHTML = roomsData.rooms.map(room => `
                         <tr>
-                            <td><span class="code">${room.roomId}</span></td>
+                            <td><span class="code">${escapeHtml(room.roomId)}</span></td>
                             <td><strong>${room.userCount}</strong></td>
-                            <td>${room.users.map(u => `<span class="code">${u.substring(0, 8)}</span>`).join(' ')}</td>
+                            <td>${room.users.map(u => `<span class="code">${escapeHtml(u.substring(0, 8))}</span>`).join(' ')}</td>
                             <td class="time">${new Date(room.created).toLocaleString()}</td>
                             <td class="time">${new Date(room.lastActivity).toLocaleString()}</td>
                         </tr>

@@ -10,18 +10,32 @@ import {
     getRoomSockets,
     removeUserFromRoom
 } from './cache.js';
+import { DEFAULT_MAX_ROOM_SIZE } from './config.js';
+import { createSocketLimiter } from './socket-limits.js';
+import { isValidId } from './utils.js';
 
 const MAX_CHAT_LENGTH = 2000;
+
+// Event payloads come straight from clients; null or non-objects must not throw inside a handler
+const asObject = (value) => (value && typeof value === 'object' ? value : {});
 
 /**
  * Register Socket.IO event handlers
  */
-export function registerSocketHandlers(fastify, saveCallback) {
+export function registerSocketHandlers(fastify, saveCallback, { maxRoomSize = DEFAULT_MAX_ROOM_SIZE, limits } = {}) {
     // Sockets whose user has muted their microphone
     const mutedSockets = new Set();
 
     fastify.io.on('connection', (socket) => {
         console.log('User connected:', socket.id);
+
+        // Drop events over this socket's rate limits, and disconnect it if it keeps flooding
+        const limiter = createSocketLimiter({ limits });
+        const allow = (kind) => {
+            if (limiter.take(kind)) return true;
+            if (limiter.isAbusive()) socket.disconnect(true);
+            return false;
+        };
 
         // Remove the socket from whichever room it is in and notify the others
         const leaveCurrentRoom = () => {
@@ -37,19 +51,29 @@ export function registerSocketHandlers(fastify, saveCallback) {
             console.log(`Socket ${socket.id} left room ${roomId}. Remaining users: ${remaining}`);
         };
 
-        socket.on('join-room', ({ roomId, userId } = {}) => {
-            if (!roomId || !userId) {
-                console.error('join-room needs roomId and userId, socket:', socket.id);
+        socket.on('join-room', (data) => {
+            const { roomId, userId } = asObject(data);
+            if (!allow('join')) {
+                socket.emit('join-rejected', { reason: 'rate-limited' });
+                return;
+            }
+            if (!isValidId(roomId) || !isValidId(userId)) {
+                console.error('join-room needs a valid roomId and userId, socket:', socket.id);
                 return;
             }
 
             console.log(`User ${userId} (socket: ${socket.id}) joining room ${roomId}`);
 
             leaveCurrentRoom();
-            socket.join(roomId);
 
             // The newcomer offers to everyone already in the room
             const existingUsers = getRoomSockets(roomId);
+            if (existingUsers.length >= maxRoomSize) {
+                socket.emit('join-rejected', { reason: 'room-full', maxRoomSize });
+                return;
+            }
+
+            socket.join(roomId);
             socket.emit('existing-users', existingUsers);
             socket.emit('muted-users', existingUsers.filter((id) => mutedSockets.has(id)));
             addUserToRoom(roomId, userId, socket.id, saveCallback);
@@ -63,12 +87,21 @@ export function registerSocketHandlers(fastify, saveCallback) {
 
         // WebRTC signaling: relay to the target peer
         for (const event of ['offer', 'answer', 'ice-candidate']) {
-            socket.on(event, ({ to, ...payload } = {}) => {
+            socket.on(event, (data) => {
+                if (!allow('signal')) return;
+                const { to, ...payload } = asObject(data);
+
+                // Only relay to a socket in the same room, never to an arbitrary room name or socket
+                const roomId = findSocketRoom(socket.id);
+                if (typeof to !== 'string' || !roomId || findSocketRoom(to) !== roomId) return;
+
                 socket.to(to).emit(event, { ...payload, from: socket.id });
             });
         }
 
-        socket.on('mute-state', ({ muted } = {}) => {
+        socket.on('mute-state', (data) => {
+            if (!allow('misc')) return;
+            const { muted } = asObject(data);
             const roomId = findSocketRoom(socket.id);
             if (!roomId) return;
 
@@ -79,9 +112,14 @@ export function registerSocketHandlers(fastify, saveCallback) {
         });
 
         // Latency check: client measures the time until the ack arrives
-        socket.on('ping', (ack) => ack?.());
+        socket.on('ping', (ack) => {
+            if (!allow('misc')) return;
+            if (typeof ack === 'function') ack();
+        });
 
-        socket.on('chat-message', ({ message } = {}) => {
+        socket.on('chat-message', (data) => {
+            if (!allow('chat')) return;
+            const { message } = asObject(data);
             const roomId = findSocketRoom(socket.id);
             if (!roomId || typeof message !== 'string') return;
 

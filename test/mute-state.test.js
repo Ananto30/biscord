@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import Fastify from 'fastify';
-import fastifySocketIO from 'fastify-socket.io';
 import { io as connect } from 'socket.io-client';
 
 import { registerSocketHandlers } from '../src/socket-handlers.js';
+import { attachSocketIO } from '../src/socket-io.js';
 
 let fastify;
 let url;
@@ -12,7 +12,7 @@ let clients;
 
 beforeEach(async () => {
     fastify = Fastify();
-    await fastify.register(fastifySocketIO);
+    attachSocketIO(fastify);
     await fastify.ready();
     registerSocketHandlers(fastify, () => {});
     await fastify.listen({ port: 0, host: '127.0.0.1' });

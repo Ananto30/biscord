@@ -11,11 +11,11 @@ export const LOGIN_MAX_ATTEMPTS = 3;
 export const LOGIN_RESET_INTERVAL = 60 * 60 * 1000; // 1 hour
 
 /**
- * Extract client IP from request
+ * Extract client IP from request.
+ * Fastify only honours X-Forwarded-For when TRUST_PROXY is configured, so clients can't spoof it by default.
  */
 export function getClientIP(request) {
-    return request.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
-        request.socket.remoteAddress;
+    return request.ip;
 }
 
 /**

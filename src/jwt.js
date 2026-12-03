@@ -3,13 +3,11 @@
  * Handles creation and verification of JWT tokens for authentication
  */
 
-import { createHmac } from 'crypto';
+import { createHmac, timingSafeEqual } from 'crypto';
+import { config } from './config.js';
 
-// Secret key for JWT signing (must be set via environment variable)
-const JWT_SECRET = process.env.JWT_SECRET;
-if (!JWT_SECRET) {
-    throw new Error('JWT_SECRET environment variable is required. Please set it in your .env file.');
-}
+// Only used when the analytics dashboard is enabled (see config.js)
+const JWT_SECRET = config.analytics?.jwtSecret ?? '';
 const JWT_EXPIRY = 24 * 60 * 60 * 1000; // 24 hours
 
 /**
@@ -60,6 +58,10 @@ export function createToken(payload) {
  * Verify JWT token
  */
 export function verifyToken(token) {
+    if (!JWT_SECRET) {
+        return { valid: false, payload: null, error: 'Analytics is disabled' };
+    }
+
     try {
         const [headerEncoded, payloadEncoded, signatureProvided] = token.split('.');
 
@@ -75,8 +77,15 @@ export function verifyToken(token) {
             .replace(/\//g, '_')
             .replace(/=/g, '');
 
-        if (signature !== signatureProvided) {
+        const expected = Buffer.from(signature);
+        const provided = Buffer.from(signatureProvided);
+        if (expected.length !== provided.length || !timingSafeEqual(expected, provided)) {
             return { valid: false, payload: null, error: 'Invalid signature' };
+        }
+
+        const header = JSON.parse(base64UrlDecode(headerEncoded));
+        if (header.alg !== 'HS256') {
+            return { valid: false, payload: null, error: 'Unsupported algorithm' };
         }
 
         // Decode payload

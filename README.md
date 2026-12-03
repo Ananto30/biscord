@@ -9,77 +9,80 @@ A lightweight, open-source Discord alternative for web-based voice chat. Create 
 * 🔗 **Easy Sharing**: Copy room links to invite others
 * 🔇 **Mute Control**: Toggle your microphone on/off
 * 👥 **Participant List**: See who's in the room
-* 📊 **Analytics Dashboard**: Admin-only analytics page at `/analytics`
+* 📊 **Analytics Dashboard**: Optional admin-only analytics page at `/analytics`
 * 📱 **Web-Based**: No downloads or installation—works in any modern browser
 * 🔓 **Open Source**: Community-driven development, fully transparent
 
 ## Installation
 
-### Option 1: Docker Compose (Recommended) - Run It Now
-
-Get Biscord running in seconds with Docker:
+### Option 1: Docker Compose (Recommended)
 
 ```bash
-# Clone the repository
 git clone https://github.com/Ananto30/biscord.git
 cd biscord
-
-# Create .env file from example
-cp .env.example .env
-
-# Edit .env with your admin credentials
-nano .env  # or use your preferred editor
-
-# Start with Docker Compose
-docker-compose up -d
+docker compose up -d
 ```
 
-The server will start on `http://localhost:3001`
+The server starts on `http://localhost:3001`. No configuration is needed: with no admin credentials the analytics dashboard is simply turned off. To change anything, copy `.env.example` to `.env` and edit it (see [Configuration](#configuration)).
 
-**That's it!** 
-
-#### Docker Management
+Room data is kept in the `biscord-data` Docker volume, and the container runs as an unprivileged user. `docker compose` needs Compose v2.24 or newer.
 
 ```bash
-# View logs
-docker-compose logs -f
-
-# Stop the container
-docker-compose down
-
-# Rebuild the image
-docker-compose up -d --build
-
-# Access shell inside container
-docker-compose exec biscord bash
+docker compose logs -f           # view logs
+docker compose down              # stop
+docker compose up -d --build     # rebuild after pulling changes
+docker compose exec biscord sh   # shell inside the container
 ```
 
-### Option 2: Local Setup - For Development
+### Option 2: Run with Node.js
 
-For development or if you prefer running locally:
+Requires Node.js 20 or newer.
 
 ```bash
-# Clone the repository
 git clone https://github.com/Ananto30/biscord.git
 cd biscord
-
-# Install dependencies
-npm install
-
-# Create .env file from example
-cp .env.example .env
-
-# Edit .env and set your admin credentials
-nano .env
-
-# Start the server
+npm ci --omit=dev
 npm start
-
-# Or run in development mode with auto-reload
-npm run dev
 ```
 
-The server will start on `http://localhost:3001`
+Node does not read `.env` files on its own. Either export the variables, or use `node --env-file=.env server.js`. For development use `npm install` and `npm run dev` (auto-reload), and `npm test` to run the tests.
+
+## Configuration
+
+All settings are environment variables and all are optional.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `3001` | Port to listen on |
+| `HOST` | `0.0.0.0` | Interface to bind to |
+| `MAX_ROOM_SIZE` | `10` | Most people allowed in one room. Everyone connects to everyone directly, so cost grows quickly with room size. |
+| `TRUST_PROXY` | off | Set to `1` (or `true`, or a list of proxy IPs/CIDRs) when running behind a reverse proxy, so the real client IP is used for login rate limiting. Leave unset when exposed directly. |
+| `CORS_ORIGINS` | same-origin only | Comma separated origins (or `*`) allowed to connect from other sites |
+| `ROOMS_FILE` | `./rooms-data.json` | Where room data is saved (`/data/rooms-data.json` in Docker) |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `JWT_SECRET` | unset | Enable the analytics dashboard. Biscord refuses to start if the password is under 12 characters, the secret is under 32 characters, or either is still the example value. |
+
+## Running in production
+
+Browsers only allow microphone access on HTTPS, so put Biscord behind a reverse proxy that terminates TLS and forwards WebSockets. With [Caddy](https://caddyserver.com), which gets certificates automatically and handles WebSockets without extra settings:
+
+```
+chat.example.com {
+    reverse_proxy localhost:3001
+}
+```
+
+Then set `TRUST_PROXY=1` in `.env`. With nginx, forward the upgrade headers:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:3001;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+}
+```
 
 ## API
 
@@ -87,7 +90,7 @@ The server will start on `http://localhost:3001`
 
 **Client → Server:**
 
-* `join-room`: Join a room (`{ roomId, userId }`)
+* `join-room`: Join a room (`{ roomId, userId }`). Answered with `existing-users`, or `join-rejected`.
 * `leave-room`: Leave the current room
 * `offer` / `answer` / `ice-candidate`: WebRTC signaling, relayed to the peer in `to`
 * `chat-message`: Send a chat message to the current room
@@ -96,21 +99,16 @@ The server will start on `http://localhost:3001`
 **Server → Client:**
 
 * `existing-users`: Socket IDs already in the room
+* `join-rejected`: The join was refused (`{ reason: 'room-full' | 'rate-limited' }`)
 * `user-joined` / `user-left`: A peer joined or left the room
 * `offer` / `answer` / `ice-candidate`: Relayed WebRTC signaling (with `from`)
 * `chat-message`: Chat message from another user
 
 ## Analytics Dashboard
 
-The application includes an admin-only analytics dashboard available at `/analytics`. This page displays real-time statistics about active rooms and connected users.
+The application includes an optional admin-only analytics dashboard at `/analytics`. It is **off by default** and returns 404 until you set `ADMIN_USERNAME`, `ADMIN_PASSWORD` and `JWT_SECRET` (generate the secret with `openssl rand -hex 32`).
 
-To access the dashboard:
-
-1. Navigate to `/analytics`
-2. You'll be prompted to log in with your admin credentials
-3. Set your credentials in the `.env` file (`ADMIN_USERNAME` and `ADMIN_PASSWORD`)
-
-⚠️ **Security**: Always change the admin credentials and use strong passwords. Use environment variables for all sensitive data—never commit credentials to version control.
+Logins are limited to 3 failed attempts per hour per IP address. Behind a reverse proxy, set `TRUST_PROXY` so that limit sees the real client IP.
 
 The analytics page provides:
 
@@ -143,18 +141,20 @@ What the servers do see:
 
 * **Peer-to-Peer**: All voice data is transmitted directly between users—the server never handles media
 * **Open Source**: Code is transparent and auditable
-* **No Data Collection**: Biscord doesn't collect or store personal data
-* **Environment Variables**: All secrets must be configured via `.env` file (included in `.gitignore`)
+* **No Data Collection**: Biscord has no accounts and doesn't store personal data. Room data (random room and user IDs) is saved to `ROOMS_FILE`.
+* **Environment Variables**: All secrets are configured via environment variables or a `.env` file (included in `.gitignore`)
+* **Limits**: rooms hold at most `MAX_ROOM_SIZE` people. Each connection has per-event rate limits (joins, signaling, chat, mute/ping): events over the limit are dropped, and a connection that keeps flooding is disconnected. Messages over 64 KB are refused.
+* **Room and user IDs** are limited to letters, digits, `-` and `_` (max 64 characters)
 
 For production deployment:
 
-* Use HTTPS/WSS (SSL/TLS certificates required; browsers only allow microphone access on HTTPS)
-* Set strong admin credentials
-* Keep Node.js and dependencies updated
+* Use HTTPS/WSS (see [Running in production](#running-in-production))
+* Only enable analytics if you need it, with strong credentials
+* Keep Node.js and dependencies updated (`npm audit`)
 
 ## Notes
 
-* WebRTC connections are peer-to-peer (no media goes through the server), one connection per pair of participants, which suits rooms of fewer than ~10 people
+* WebRTC connections are peer-to-peer (no media goes through the server), one connection per pair of participants, which suits rooms of fewer than ~10 people (the default `MAX_ROOM_SIZE`)
 * Voice is sent as Opus at 64 kbps mono
 * STUN servers are used only for address discovery; there is no TURN or relay (see above)
 * Rooms are automatically cleaned up when empty
@@ -166,4 +166,4 @@ Contributions are welcome! Whether it's bug fixes, features, or documentation—
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE).

@@ -2,14 +2,19 @@ services:
   biscord:
     build: .
     image: biscord:latest
+    container_name: biscord-app
+    restart: unless-stopped
     ports:
       - "3001:3001"
-    volumes:
-      - ./rooms-data.json:/app/rooms-data.json
-      - ./public:/app/public
-    environment:
-      - NODE_ENV=production
+    # Optional: the analytics dashboard stays disabled unless ADMIN_USERNAME / ADMIN_PASSWORD / JWT_SECRET
+    # are set. Chat-only deployments can delete this block.
     env_file:
-      - ./.env
-    restart: unless-stopped
-    container_name: biscord-app
+      - path: ./.env
+        required: false
+    environment:
+      - PORT=3001
+    volumes:
+      - biscord-data:/data
+
+volumes:
+  biscord-data:

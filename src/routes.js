@@ -3,7 +3,9 @@
  * Handles all HTTP endpoints including analytics, auth, and APIs
  */
 
+import { timingSafeEqual } from 'crypto';
 import { getRoomInfo, getUserInfo, roomsCache, userSocketsCache } from './cache.js';
+import { config } from './config.js';
 import { createToken, isAuthenticated } from './jwt.js';
 import {
     checkLoginAttempts,
@@ -11,25 +13,50 @@ import {
     LOGIN_RESET_INTERVAL,
     recordLoginAttempt
 } from './rate-limit.js';
-import { generateRoomId } from './utils.js';
+import { generateRoomId, ID_PATTERN } from './utils.js';
 
-// Credentials from environment variables
-const ADMIN_USERNAME = process.env.ADMIN_USERNAME;
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
+// Null when the analytics dashboard is disabled (no admin credentials configured)
+const analytics = config.analytics;
+
+function safeEqual(a, b) {
+    const left = Buffer.from(String(a));
+    const right = Buffer.from(String(b));
+    return left.length === right.length && timingSafeEqual(left, right);
+}
 
 /**
  * Register all HTTP routes
  */
 export function registerRoutes(fastify) {
+    // Admin routes answer 404 when analytics is disabled
+    const requireAnalytics = async (request, reply) => {
+        if (!analytics) return reply.code(404).send({ error: 'Not found' });
+    };
+
+    // The analytics pages use inline scripts and load Tailwind from a CDN, so they get a looser CSP than the app
+    const analyticsPage = {
+        preHandler: requireAnalytics,
+        helmet: {
+            contentSecurityPolicy: {
+                useDefaults: true,
+                directives: {
+                    'script-src': ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net'],
+                    'script-src-attr': ["'unsafe-inline'"],
+                    'upgrade-insecure-requests': null
+                }
+            }
+        }
+    };
+
     // Analytics route - serve the analytics page (password protected)
-    fastify.get('/analytics', async (request, reply) => {
+    fastify.get('/analytics', analyticsPage, async (request, reply) => {
         // Note: We serve the HTML to everyone, but the client-side JS will check for the token
         // If the client doesn't have a valid token in localStorage/sessionStorage, it will redirect to login
         return reply.type('text/html').sendFile('analytics.html');
     });
 
     // Analytics login page
-    fastify.get('/analytics-login', async (request, reply) => {
+    fastify.get('/analytics-login', analyticsPage, async (request, reply) => {
         return reply.type('text/html').sendFile('analytics-login.html');
     });
 
@@ -40,12 +67,12 @@ export function registerRoutes(fastify) {
     });
 
     // Login API endpoint for analytics
-    fastify.post('/api/analytics-login', async (request, reply) => {
+    fastify.post('/api/analytics-login', { preHandler: requireAnalytics }, async (request, reply) => {
         const clientIP = getClientIP(request);
-        const { username, password } = request.body;
+        const { username, password } = request.body ?? {};
 
         // Validate input
-        if (!username || !password) {
+        if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) {
             return reply.code(400).send({
                 error: 'Missing credentials',
                 message: 'Username and password are required'
@@ -67,7 +94,10 @@ export function registerRoutes(fastify) {
         // Record this login attempt
         recordLoginAttempt(clientIP);
 
-        if (username !== ADMIN_USERNAME || password !== ADMIN_PASSWORD) {
+        // Evaluate both so the response time doesn't reveal which one was wrong
+        const usernameOk = safeEqual(username, analytics.username);
+        const passwordOk = safeEqual(password, analytics.password);
+        if (!usernameOk || !passwordOk) {
             return reply.code(401).send({
                 error: 'Invalid credentials',
                 remaining: rateLimit.remaining - 1,
@@ -89,7 +119,7 @@ export function registerRoutes(fastify) {
     });
 
     // Room route - serve the room page
-    fastify.get('/:roomId', async (request, reply) => {
+    fastify.get(`/:roomId(${ID_PATTERN.source})`, async (request, reply) => {
         return reply.type('text/html').sendFile('room.html');
     });
 

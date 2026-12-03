@@ -38,6 +38,12 @@ function initializeApp() {
     setState('unsupportedReason', getUnsupportedReason());
     setupSocketHandlers(socket);
 
+    // joinRoom() already switched the UI to "connected" before the server answered, so undo that
+    socket.on('join-rejected', ({ reason, maxRoomSize } = {}) => {
+        leaveRoom();
+        alert(joinRejectedMessage(reason, maxRoomSize));
+    });
+
     const { joinBtn, leaveBtn, muteBtn, quickMuteBtn, copyBtn, sendBtn, chatInput, roomIdDisplay, settingsModal } =
         getDOMElements();
     roomIdDisplay.textContent = roomId;
@@ -69,6 +75,12 @@ function initializeApp() {
     updateUI();
     updateParticipantsList();
     resetLatencyDisplay();
+}
+
+function joinRejectedMessage(reason, maxRoomSize) {
+    if (reason === 'room-full') return `This room is full (${maxRoomSize} people maximum). Try again later or start a new room.`;
+    if (reason === 'rate-limited') return 'You are joining too quickly. Wait a few seconds and try again.';
+    return 'Could not join this room.';
 }
 
 async function joinRoom() {

@@ -15,12 +15,15 @@
         "voice-chat",
         "socket.io"
     ],
-    "author": "",
+    "author": "Azizul Haque Ananto",
+    "engines": {
+        "node": ">=20"
+    },
     "license": "MIT",
     "dependencies": {
-        "@fastify/static": "^7.0.4",
-        "fastify": "^4.28.0",
-        "fastify-socket.io": "^5.1.0",
+        "@fastify/helmet": "^13.2.0",
+        "@fastify/static": "^11.0.0",
+        "fastify": "^5.12.8",
         "socket.io": "^4.7.5"
     },
     "devDependencies": {

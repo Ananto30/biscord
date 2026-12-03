@@ -3,23 +3,42 @@
  * Fastify WebRTC Server with Socket.IO
  */
 
+import fastifyHelmet from '@fastify/helmet';
 import fastifyStatic from '@fastify/static';
 import Fastify from 'fastify';
-import fastifySocketIO from 'fastify-socket.io';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 // Import modules
 import { cleanupStaleRooms, roomsCache } from './src/cache.js';
+import { config } from './src/config.js';
 import { loadRoomsData, saveRoomsDataAsync, saveRoomsDataSync } from './src/file-ops.js';
 import { registerRoutes } from './src/routes.js';
+import { attachSocketIO } from './src/socket-io.js';
 import { registerSocketHandlers } from './src/socket-handlers.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const fastify = Fastify({
-    logger: true
+    logger: true,
+    // Only trust X-Forwarded-For when explicitly running behind a reverse proxy (TRUST_PROXY)
+    trustProxy: config.trustProxy
+});
+
+// Security headers. The room page needs nothing beyond its own files, so the default strict CSP applies.
+// The analytics pages use inline scripts and the Tailwind CDN, so only they get a relaxed policy.
+// HTTPS itself is the reverse proxy's job: forcing upgrades here would break plain-HTTP LAN and localhost installs,
+// and includeSubDomains would affect the operator's other sites.
+await fastify.register(fastifyHelmet, {
+    contentSecurityPolicy: {
+        directives: {
+            'script-src': ["'self'"],
+            'script-src-attr': ["'none'"],
+            'upgrade-insecure-requests': null
+        }
+    },
+    strictTransportSecurity: { maxAge: 15552000, includeSubDomains: false }
 });
 
 // Register static file serving
@@ -28,16 +47,11 @@ await fastify.register(fastifyStatic, {
     prefix: '/public/'
 });
 
-// Register Socket.IO
-await fastify.register(fastifySocketIO, {
-    cors: {
-        origin: "*",
-        methods: ["GET", "POST"]
-    }
-});
+// Socket.IO shares Fastify's HTTP server. Without CORS_ORIGINS only same-origin pages can connect.
+attachSocketIO(fastify, config.corsOrigins);
 
 // Storage configuration
-const ROOMS_FILE = path.join(__dirname, 'rooms-data.json');
+const ROOMS_FILE = config.roomsFile || path.join(__dirname, 'rooms-data.json');
 
 // ===== INITIALIZATION =====
 
@@ -67,15 +81,17 @@ setInterval(async () => {
 fastify.ready((err) => {
     if (err) throw err;
 
-    registerSocketHandlers(fastify, saveCallback);
+    registerSocketHandlers(fastify, saveCallback, { maxRoomSize: config.maxRoomSize });
 });
 
 // ===== SERVER START =====
 
 const start = async () => {
     try {
-        await fastify.listen({ port: 3001, host: '0.0.0.0' });
-        console.log('Server is running on http://localhost:3001');
+        await fastify.listen({ port: config.port, host: config.host });
+        console.log(`Server is running on http://${config.host}:${config.port}`);
+        console.log(`Analytics dashboard: ${config.analytics ? 'enabled at /analytics' : 'disabled (no admin credentials set)'}`);
+        console.log(`Max room size: ${config.maxRoomSize}`);
         console.log(`Active rooms: ${roomsCache.size}`);
     } catch (err) {
         fastify.log.error(err);
