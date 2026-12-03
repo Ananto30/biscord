@@ -1,6 +1,10 @@
 // Short synthesized cues. Each event has its own pattern so it can be told apart by ear.
 
-const PEER_BEEP = [{ frequency: 800, duration: 0.5 }];
+const PEER_LEFT_BEEP = [{ frequency: 800, duration: 0.5 }];
+const PEER_JOINED_NOTES = [
+    { frequency: 880, duration: 0.12, type: 'sine' },
+    { frequency: 1175, start: 0.1, duration: 0.18, type: 'sine' }
+];
 const JOINED_CHIME = [
     { frequency: 523, duration: 0.15, type: 'triangle' },
     { frequency: 659, start: 0.12, duration: 0.15, type: 'triangle' },
@@ -12,9 +16,14 @@ const MUTED_NOTES = [
 ];
 const UNMUTED_SWEEP = [{ frequency: 400, endFrequency: 900, duration: 0.18 }];
 
-// Someone else joined or left the room
-export function playNotificationSound() {
-    playTones(PEER_BEEP);
+// Someone else left the room
+export function playPeerLeftSound() {
+    playTones(PEER_LEFT_BEEP);
+}
+
+// Someone else joined the room
+export function playPeerJoinedSound() {
+    playTones(PEER_JOINED_NOTES);
 }
 
 // You joined the room

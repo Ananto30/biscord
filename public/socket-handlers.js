@@ -1,6 +1,12 @@
 // Socket.IO event handlers
 import { displayChatMessage } from './chat.js';
-import { playJoinedSound, playMutedSound, playNotificationSound, playUnmutedSound } from './notifications.js';
+import {
+    playJoinedSound,
+    playMutedSound,
+    playPeerJoinedSound,
+    playPeerLeftSound,
+    playUnmutedSound
+} from './notifications.js';
 import { getSharedState } from './shared-state.js';
 import { updateParticipantsList } from './ui.js';
 import { cleanupPeerConnection, createPeerConnection, failPeer, processPendingIceCandidates } from './webrtc.js';
@@ -17,13 +23,13 @@ export function setupSocketHandlers(socket) {
     socket.on('user-joined', (userId) => {
         createPeerConnection(userId, false);
         updateParticipantsList();
-        playNotificationSound();
+        playPeerJoinedSound();
     });
 
     socket.on('user-left', (userId) => {
         delete getSharedState().mutedUsers[userId];
         cleanupPeerConnection(userId);
-        playNotificationSound();
+        playPeerLeftSound();
     });
 
     // Who in the room was already muted when we joined

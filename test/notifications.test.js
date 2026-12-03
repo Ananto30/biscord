@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 
-const { playJoinedSound, playMutedSound, playUnmutedSound, playNotificationSound } = await import(
+const { playJoinedSound, playPeerJoinedSound, playPeerLeftSound, playMutedSound, playUnmutedSound } = await import(
     '../public/notifications.js'
 );
 
@@ -78,18 +78,24 @@ describe('sounds', () => {
         assert.ok(played[0].to > played[0].from);
     });
 
-    it('keeps the single beep when someone else joins or leaves', () => {
-        const played = capture(playNotificationSound);
+    it('plays two rising notes when someone else joins the room', () => {
+        const played = capture(playPeerJoinedSound);
+
+        assert.equal(played.length, 2);
+        assert.ok(played[1].from > played[0].from);
+    });
+
+    it('keeps the single beep when someone else leaves the room', () => {
+        const played = capture(playPeerLeftSound);
 
         assert.equal(played.length, 1);
         assert.equal(played[0].from, played[0].to);
     });
 
     it('gives each event a sound that is different from the others', () => {
-        const signatures = [playJoinedSound, playMutedSound, playUnmutedSound, playNotificationSound].map((play) =>
-            signature(capture(play))
-        );
+        const sounds = [playJoinedSound, playPeerJoinedSound, playPeerLeftSound, playMutedSound, playUnmutedSound];
+        const signatures = sounds.map((play) => signature(capture(play)));
 
-        assert.equal(new Set(signatures).size, 4);
+        assert.equal(new Set(signatures).size, sounds.length);
     });
 });
