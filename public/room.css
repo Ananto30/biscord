@@ -770,6 +770,34 @@ body:not([data-connected='true']) .latency {
     justify-content: center;
 }
 
+.sheet-backdrop[hidden] {
+    display: none;
+}
+
+.details-title {
+    margin-top: 0.25rem;
+    font-family: var(--font-display);
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.details-list {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.25rem 0.75rem;
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+.details-list dt {
+    color: var(--text-muted);
+}
+
+.details-list dd {
+    margin: 0;
+}
+
 @media (min-width: 48rem) {
     .sheet-backdrop {
         align-items: center;

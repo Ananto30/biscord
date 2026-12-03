@@ -75,6 +75,10 @@
             <path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10z" />
             <path d="M3 7l9 6l9 -6" />
         </symbol>
+        <symbol id="i-settings" viewBox="0 0 24 24">
+            <path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z" />
+            <path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" />
+        </symbol>
     </svg>
 
     <main class="room">
@@ -103,6 +107,11 @@
                         <use href="#i-share" />
                     </svg>
                     <span>Share</span>
+                </button>
+                <button id="settings-btn" class="btn btn-icon" aria-haspopup="dialog" aria-label="Settings">
+                    <svg class="icon" aria-hidden="true">
+                        <use href="#i-settings" />
+                    </svg>
                 </button>
             </div>
         </header>
@@ -162,12 +171,6 @@
                     </span>
                 </summary>
                 <div class="voice-details">
-                    <div class="mic-row">
-                        <label for="sensitivity-slider">Mic level</label>
-                        <input type="range" id="sensitivity-slider" class="slider" min="0" max="2" step="0.1"
-                            value="1.5" disabled>
-                        <span id="sensitivity-value" class="font-mono mic-value">1.5x</span>
-                    </div>
                     <div class="latency font-mono">
                         <span>Server <span id="server-latency">N/A</span></span>
                         <span>Peer <span id="webrtc-latency">N/A</span></span>
@@ -201,6 +204,23 @@
             <p class="voice-hint">Press <kbd>M</kbd> to mute or unmute</p>
         </section>
     </main>
+
+    <div class="sheet-backdrop" id="settings-modal" hidden>
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+            <div class="sheet-grip" aria-hidden="true"></div>
+            <h2 class="sheet-title" id="settings-title">Settings</h2>
+            <div class="sheet-list">
+                <div class="mic-row">
+                    <label for="sensitivity-slider">Mic level</label>
+                    <input type="range" id="sensitivity-slider" class="slider" min="0" max="2" step="0.1" value="1.5">
+                    <span id="sensitivity-value" class="font-mono mic-value">1.5x</span>
+                </div>
+                <h3 class="details-title">Connection details</h3>
+                <dl class="details-list font-mono" id="connection-details"></dl>
+                <button id="settings-close-btn" class="btn btn-close">Close</button>
+            </div>
+        </div>
+    </div>
 
     <script src="/socket.io/socket.io.js"></script>
     <script type="module" src="/public/app.js"></script>

@@ -7,12 +7,14 @@ import {
 } from './audio.js';
 import { clearChatMessages, sendMessage } from './chat.js';
 import { resetLatencyDisplay, startLatencyMonitoring, stopLatencyMonitoring } from './latency.js';
+import { loadMicLevel, saveMicLevel } from './settings.js';
 import { getSharedState, setState } from './shared-state.js';
 import { setupSocketHandlers } from './socket-handlers.js';
 import {
     copyRoomUrl,
     getDOMElements,
     initializeSensitivitySlider,
+    initializeSettings,
     initializeVoiceDetails,
     toggleMute,
     updateParticipantsList,
@@ -20,6 +22,11 @@ import {
 } from './ui.js';
 import { getUserId } from './user-id.js';
 import { cleanupPeerConnection, getUnsupportedReason } from './webrtc.js';
+
+function setMicLevel(value) {
+    setMicrophoneSensitivity(value);
+    saveMicLevel(value);
+}
 
 function initializeApp() {
     const roomId = window.location.pathname.substring(1);
@@ -32,7 +39,7 @@ function initializeApp() {
     setState('unsupportedReason', getUnsupportedReason());
     setupSocketHandlers(socket);
 
-    const { joinBtn, leaveBtn, muteBtn, quickMuteBtn, copyBtn, sendBtn, chatInput, roomIdDisplay } =
+    const { joinBtn, leaveBtn, muteBtn, quickMuteBtn, copyBtn, sendBtn, chatInput, roomIdDisplay, settingsModal } =
         getDOMElements();
     roomIdDisplay.textContent = roomId;
 
@@ -54,11 +61,15 @@ function initializeApp() {
     });
     document.addEventListener('keydown', (e) => {
         const isTyping = e.target.closest('input, textarea, select, [contenteditable]');
-        if (e.key.toLowerCase() === 'm' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping && !e.repeat) {
+        const modalOpen = !settingsModal.hidden;
+        const isMuteKey = e.key.toLowerCase() === 'm' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat;
+        if (isMuteKey && !isTyping && !modalOpen) {
             toggleMute();
         }
     });
-    initializeSensitivitySlider(setMicrophoneSensitivity);
+    setMicrophoneSensitivity(loadMicLevel());
+    initializeSensitivitySlider(setMicLevel);
+    initializeSettings();
     initializeVoiceDetails();
 
     updateUI();

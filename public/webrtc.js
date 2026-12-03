@@ -7,7 +7,7 @@ import { startSpeakingDetector, stopSpeakingDetector } from './audio.js';
 import { getSharedState } from './shared-state.js';
 import { updateParticipantsList } from './ui.js';
 
-const configuration = {
+export const configuration = {
     iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }],
     bundlePolicy: 'max-bundle'
 };

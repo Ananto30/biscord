@@ -1,6 +1,7 @@
 // UI management and DOM interactions
+import { describeWebrtcDetails, gatherWebrtcDetails } from './connection-details.js';
 import { hashId, playerName } from './player-names.js';
-import { getSharedState, setState } from './shared-state.js';
+import { getSharedState, getState, setState } from './shared-state.js';
 
 let elements = null;
 
@@ -20,6 +21,10 @@ export function getDOMElements() {
         sendBtn: document.getElementById('send-btn'),
         sensitivitySlider: document.getElementById('sensitivity-slider'),
         sensitivityValue: document.getElementById('sensitivity-value'),
+        settingsBtn: document.getElementById('settings-btn'),
+        settingsModal: document.getElementById('settings-modal'),
+        settingsCloseBtn: document.getElementById('settings-close-btn'),
+        connectionDetails: document.getElementById('connection-details'),
         voiceDetails: document.getElementById('voice-details'),
         p2pAlert: document.getElementById('p2p-alert'),
         p2pAlertTitle: document.getElementById('p2p-alert-title'),
@@ -52,7 +57,6 @@ export function updateUI() {
         quickMuteBtn,
         chatInput,
         sendBtn,
-        sensitivitySlider,
         connectionStatus
     } = getDOMElements();
 
@@ -63,7 +67,7 @@ export function updateUI() {
     leaveBtn.hidden = !isConnected;
     muteBtn.hidden = !isConnected;
 
-    [chatInput, sendBtn, sensitivitySlider].forEach((el) => {
+    [chatInput, sendBtn].forEach((el) => {
         el.disabled = !isConnected;
     });
     chatInput.placeholder = isConnected ? 'Message the room' : 'Join voice to chat';
@@ -261,10 +265,39 @@ export async function copyRoomUrl() {
 
 export function initializeSensitivitySlider(setMicrophoneSensitivity) {
     const { sensitivitySlider, sensitivityValue } = getDOMElements();
+    const level = getState('microphoneSensitivity');
+    sensitivitySlider.value = level;
+    sensitivityValue.textContent = level.toFixed(1) + 'x';
 
     sensitivitySlider.addEventListener('input', (e) => {
         const value = parseFloat(e.target.value);
         setMicrophoneSensitivity(value);
         sensitivityValue.textContent = value.toFixed(1) + 'x';
+    });
+}
+
+export function initializeSettings() {
+    const { settingsBtn, settingsModal, settingsCloseBtn, sensitivitySlider, connectionDetails } = getDOMElements();
+
+    const close = () => {
+        settingsModal.hidden = true;
+        document.removeEventListener('keydown', onKeydown);
+        settingsBtn.focus();
+    };
+    const onKeydown = (e) => {
+        if (e.key === 'Escape') close();
+    };
+
+    settingsBtn.addEventListener('click', async () => {
+        settingsModal.hidden = false;
+        document.addEventListener('keydown', onKeydown);
+        sensitivitySlider.focus();
+
+        const rows = describeWebrtcDetails(await gatherWebrtcDetails());
+        connectionDetails.innerHTML = rows.map(({ label, value }) => `<dt>${label}</dt><dd>${value}</dd>`).join('');
+    });
+    settingsCloseBtn.addEventListener('click', close);
+    settingsModal.addEventListener('click', (e) => {
+        if (e.target === settingsModal) close();
     });
 }
