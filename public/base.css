@@ -205,10 +205,11 @@ textarea {
 }
 
 @media (hover: hover) {
+    /* Already raised, so hover sinks the key slightly; a click sinks it fully */
     .btn:hover:not(:disabled):not(:active) {
-        filter: brightness(1.08);
-        transform: translateY(-1px);
-        box-shadow: 0 calc(var(--lift) + 1px) 0 var(--edge), inset 0 1px 0 oklch(100% 0 0 / 0.2);
+        filter: brightness(1.06);
+        transform: translateY(1px);
+        box-shadow: 0 calc(var(--lift) - 1px) 0 var(--edge), inset 0 1px 0 oklch(100% 0 0 / 0.2);
     }
 }
 

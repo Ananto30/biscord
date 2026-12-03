@@ -541,6 +541,11 @@ body:not([data-connected='true']) .latency {
     display: none;
 }
 
+/* On phones the chat's children sit directly in the grid (voice dock between them) */
+.chat {
+    display: contents;
+}
+
 .composer {
     grid-area: composer;
     display: flex;
@@ -557,9 +562,21 @@ body:not([data-connected='true']) .latency {
         grid-template-columns: clamp(17rem, 30vw, 22rem) minmax(0, 1fr);
         grid-template-rows: auto minmax(0, 1fr) auto;
         grid-template-areas:
-            'header messages'
-            'people messages'
-            'voice composer';
+            'header chat'
+            'people chat'
+            'voice chat';
+    }
+
+    /* Messages and composer stack in their own column, so the composer hugs the bottom edge */
+    .chat {
+        grid-area: chat;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    .messages {
+        flex: 1;
     }
 
     .room-header,
@@ -610,7 +627,7 @@ body:not([data-connected='true']) .latency {
     }
 
     .messages {
-        padding: 1.25rem max(1.5rem, calc((100% - 46rem) / 2));
+        padding: 1.25rem 1.5rem;
     }
 
     .msg {
@@ -629,8 +646,8 @@ body:not([data-connected='true']) .latency {
     }
 
     .composer {
-        align-items: flex-start;
-        padding: 0.75rem max(1.5rem, calc((100% - 46rem) / 2)) calc(0.875rem + env(safe-area-inset-bottom));
+        align-items: center;
+        padding: 0.75rem 1.5rem calc(0.875rem + env(safe-area-inset-bottom));
         background: var(--bg);
         border-top: 2px solid var(--line);
     }

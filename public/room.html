@@ -118,17 +118,29 @@
             </div>
         </section>
 
-        <section class="messages" id="chat-messages" role="log" aria-live="polite" aria-label="Chat messages"
-            tabindex="0">
-            <div class="welcome-message">
-                <span class="welcome-badge" aria-hidden="true">
-                    <svg class="icon">
-                        <use href="#i-headphones" />
+        <div class="chat">
+            <section class="messages" id="chat-messages" role="log" aria-live="polite" aria-label="Chat messages"
+                tabindex="0">
+                <div class="welcome-message">
+                    <span class="welcome-badge" aria-hidden="true">
+                        <svg class="icon">
+                            <use href="#i-headphones" />
+                        </svg>
+                    </span>
+                    <p>Join voice to talk and send messages. Share the link to invite others.</p>
+                </div>
+            </section>
+
+            <div class="composer">
+                <input type="text" id="chat-input" class="field" placeholder="Join voice to chat" enterkeyhint="send"
+                    autocomplete="off" aria-label="Message" disabled>
+                <button id="send-btn" class="btn btn-primary btn-icon" disabled aria-label="Send message">
+                    <svg class="icon" aria-hidden="true">
+                        <use href="#i-send" />
                     </svg>
-                </span>
-                <p>Join voice to talk and send messages. Share the link to invite others.</p>
+                </button>
             </div>
-        </section>
+        </div>
 
         <!-- Voice controls: bottom of the screen on phones (thumb zone), in the sidebar on desktop -->
         <section class="voice" aria-label="Voice controls">
@@ -184,16 +196,6 @@
             </div>
             <p class="voice-hint">Press <kbd>M</kbd> to mute or unmute</p>
         </section>
-
-        <div class="composer">
-            <input type="text" id="chat-input" class="field" placeholder="Join voice to chat" enterkeyhint="send"
-                autocomplete="off" aria-label="Message" disabled>
-            <button id="send-btn" class="btn btn-primary btn-icon" disabled aria-label="Send message">
-                <svg class="icon" aria-hidden="true">
-                    <use href="#i-send" />
-                </svg>
-            </button>
-        </div>
     </main>
 
     <script src="/socket.io/socket.io.js"></script>
