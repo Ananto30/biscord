@@ -127,8 +127,13 @@ function peerStatus(id, pc) {
     return { state: 'pending', text: pc.connectionState === 'disconnected' ? 'reconnecting…' : 'connecting…' };
 }
 
+// "You" plus your own funny name, so you can spot yourself in the roster and chat
+export function youLabel(id) {
+    return id ? `You (${playerName(id)})` : 'You';
+}
+
 export function updateParticipantsList() {
-    const { isConnected, isMuted, peerConnections, speakingUsers, mutedUsers } = getSharedState();
+    const { isConnected, isMuted, peerConnections, speakingUsers, mutedUsers, socket } = getSharedState();
     const { participantCount, participantsList, p2pAlert, p2pAlertTitle, p2pAlertText } = getDOMElements();
 
     const alert = directConnectionAlert();
@@ -145,7 +150,7 @@ export function updateParticipantsList() {
     }
 
     participantsList.innerHTML =
-        participantRow({ label: 'You', avatar: 'Y', isSpeaking: speakingUsers.self, isMuted }) +
+        participantRow({ label: youLabel(socket?.id), avatar: 'Y', isSpeaking: speakingUsers.self, isMuted }) +
         peerIds
             .map((id) =>
                 participantRow({

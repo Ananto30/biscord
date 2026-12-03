@@ -459,6 +459,10 @@ kbd {
     color: oklch(40% 0.07 65);
 }
 
+.msg-own .msg-meta strong {
+    color: oklch(30% 0.07 65);
+}
+
 /* ---------- Voice dock ---------- */
 .voice {
     grid-area: voice;

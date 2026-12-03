@@ -8,10 +8,11 @@ globalThis.document = {
 };
 
 const { getSharedState, setState } = await import('../public/shared-state.js');
-const { updateParticipantsList } = await import('../public/ui.js');
+const { updateParticipantsList, youLabel } = await import('../public/ui.js');
 
 const PEER_A = 'aaaaaaaa11';
 const PEER_B = 'bbbbbbbb22';
+const SELF = 'cccccccc33';
 
 // The roster rows as separate HTML strings, in order: You, then each peer
 const rows = () => elements['participants-list'].innerHTML.split('<div class="person"').slice(1);
@@ -24,6 +25,7 @@ beforeEach(() => {
     state.speakingUsers = {};
     state.failedPeers = {};
     state.mutedUsers = {};
+    state.socket = { id: SELF };
 });
 
 describe('participants roster', () => {
@@ -47,6 +49,18 @@ describe('participants roster', () => {
         assert.match(you, /#i-mic-off/);
         assert.doesNotMatch(peerA, /#i-mic-off/);
         assert.doesNotMatch(peerB, /#i-mic-off/);
+    });
+
+    it('labels you with your own funny name in brackets', () => {
+        updateParticipantsList();
+        const [you] = rows();
+
+        assert.match(you, /<span>You \([A-Z][a-z]+ [A-Z][a-z]+\)<\/span>/);
+    });
+
+    it('falls back to plain "You" when there is no socket id yet', () => {
+        assert.equal(youLabel(undefined), 'You');
+        assert.match(youLabel(SELF), /^You \([A-Z][a-z]+ [A-Z][a-z]+\)$/);
     });
 
     it('labels each peer with a funny name instead of a socket id', () => {

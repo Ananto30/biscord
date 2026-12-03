@@ -1,6 +1,6 @@
 import { playerName } from './player-names.js';
 import { getSharedState } from './shared-state.js';
-import { playerHue } from './ui.js';
+import { playerHue, youLabel } from './ui.js';
 
 const chatInput = document.getElementById('chat-input');
 const chatMessages = document.getElementById('chat-messages');
@@ -29,11 +29,9 @@ export function displayChatMessage(message, senderId, timestamp, isOwn) {
 
     const meta = document.createElement('div');
     meta.className = 'msg-meta';
-    if (!isOwn) {
-        const sender = document.createElement('strong');
-        sender.textContent = playerName(senderId);
-        meta.append(sender);
-    }
+    const sender = document.createElement('strong');
+    sender.textContent = isOwn ? youLabel(senderId) : playerName(senderId);
+    meta.append(sender);
     const timeEl = document.createElement('span');
     timeEl.className = 'font-mono';
     timeEl.textContent = time;
