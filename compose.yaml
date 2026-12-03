@@ -1,6 +1,8 @@
 services:
   biscord:
-    build: .
+    build:
+      context: .
+      dockerfile: Containerfile
     image: biscord:latest
     container_name: biscord-app
     restart: unless-stopped
@@ -15,6 +17,12 @@ services:
       - PORT=3001
     volumes:
       - biscord-data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || 3001) + '/api/room/healthcheck').then(r => process.exit(r.status === 404 ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
 
 volumes:
   biscord-data:

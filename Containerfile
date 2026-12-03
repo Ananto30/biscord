@@ -1,4 +1,5 @@
-FROM node:22-alpine
+# Fully qualified so Podman and other runtimes don't prompt for (or guess) a registry
+FROM docker.io/library/node:22-alpine
 
 WORKDIR /app
 
@@ -19,7 +20,6 @@ USER node
 
 EXPOSE 3001
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3001) + '/api/room/healthcheck').then(r => process.exit(r.status === 404 ? 0 : 1)).catch(() => process.exit(1))"
-
+# No HEALTHCHECK here: it is not part of the OCI image format and is dropped by Podman/Buildah.
+# The health check is defined in compose.yaml instead.
 CMD ["node", "server.js"]

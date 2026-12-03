@@ -15,7 +15,9 @@ A lightweight, open-source Discord alternative for web-based voice chat. Create 
 
 ## Installation
 
-### Option 1: Docker Compose (Recommended)
+### Option 1: Containers (Recommended)
+
+Biscord ships a `Containerfile` and a `compose.yaml`, so any OCI-compatible runtime works: Docker, Podman, nerdctl and so on. The examples use `docker`; with Podman, substitute `podman` (for example `podman compose up -d`).
 
 ```bash
 git clone https://github.com/Ananto30/biscord.git
@@ -25,7 +27,14 @@ docker compose up -d
 
 The server starts on `http://localhost:3001`. No configuration is needed: with no admin credentials the analytics dashboard is simply turned off. To change anything, copy `.env.example` to `.env` and edit it (see [Configuration](#configuration)).
 
-Room data is kept in the `biscord-data` Docker volume, and the container runs as an unprivileged user. `docker compose` needs Compose v2.24 or newer.
+Room data is kept in the `biscord-data` volume, and the container runs as an unprivileged user. Compose needs v2.24 or newer.
+
+Without Compose, build and run the image directly:
+
+```bash
+docker build -f Containerfile -t biscord .
+docker run -d --name biscord-app -p 3001:3001 -v biscord-data:/data biscord
+```
 
 ```bash
 docker compose logs -f           # view logs
@@ -58,7 +67,7 @@ All settings are environment variables and all are optional.
 | `MAX_ROOM_SIZE` | `10` | Most people allowed in one room. Everyone connects to everyone directly, so cost grows quickly with room size. |
 | `TRUST_PROXY` | off | Set to `1` (or `true`, or a list of proxy IPs/CIDRs) when running behind a reverse proxy, so the real client IP is used for login rate limiting. Leave unset when exposed directly. |
 | `CORS_ORIGINS` | same-origin only | Comma separated origins (or `*`) allowed to connect from other sites |
-| `ROOMS_FILE` | `./rooms-data.json` | Where room data is saved (`/data/rooms-data.json` in Docker) |
+| `ROOMS_FILE` | `./rooms-data.json` | Where room data is saved (`/data/rooms-data.json` in containers) |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `JWT_SECRET` | unset | Enable the analytics dashboard. Biscord refuses to start if the password is under 12 characters, the secret is under 32 characters, or either is still the example value. |
 
 ## Running in production
