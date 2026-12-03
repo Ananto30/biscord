@@ -25,7 +25,7 @@ export function getDOMElements() {
         settingsModal: document.getElementById('settings-modal'),
         settingsCloseBtn: document.getElementById('settings-close-btn'),
         connectionDetails: document.getElementById('connection-details'),
-        voiceDetails: document.getElementById('voice-details'),
+
         p2pAlert: document.getElementById('p2p-alert'),
         p2pAlertTitle: document.getElementById('p2p-alert-title'),
         p2pAlertText: document.getElementById('p2p-alert-text')
@@ -35,17 +35,12 @@ export function getDOMElements() {
 
 // Matches the layout switch in room.css: sidebar + chat side by side
 const WIDE_LAYOUT = '(min-width: 48rem), (min-width: 36rem) and (orientation: landscape)';
-// Auto-open the mic panel only where there is room for it beside the participant list
-const ROOMY_SIDEBAR = '(min-width: 48rem) and (min-height: 40rem)';
+
 
 function icon(name, size = '') {
     return `<svg class="icon ${size}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 }
 
-// Mic and connection details sit open in a roomy desktop sidebar, tucked away elsewhere
-export function initializeVoiceDetails() {
-    getDOMElements().voiceDetails.open = window.matchMedia(ROOMY_SIDEBAR).matches;
-}
 
 // Reflect connection and mute state in the controls
 export function updateUI() {

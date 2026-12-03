@@ -50,9 +50,7 @@
             <path d="M10 14l11 -11" />
             <path d="M21 3l-6.5 18a.55 .55 0 0 1 -1 0l-3.5 -7l-7 -3.5a.55 .55 0 0 1 0 -1l18 -6.5" />
         </symbol>
-        <symbol id="i-chevron-down" viewBox="0 0 24 24">
-            <path d="M6 9l6 6l6 -6" />
-        </symbol>
+
         <symbol id="i-copy" viewBox="0 0 24 24">
             <path d="M7 7m0 2.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667z" />
             <path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1" />
@@ -108,7 +106,7 @@
                     </svg>
                     <span>Share</span>
                 </button>
-                <button id="settings-btn" class="btn btn-icon" aria-haspopup="dialog" aria-label="Settings">
+                <button id="settings-btn" class="btn btn-sm btn-icon" aria-haspopup="dialog" aria-label="Settings">
                     <svg class="icon" aria-hidden="true">
                         <use href="#i-settings" />
                     </svg>
@@ -157,29 +155,20 @@
 
         <!-- Voice controls: bottom of the screen on phones (thumb zone), in the sidebar on desktop -->
         <section class="voice" aria-label="Voice controls">
-            <details id="voice-details">
-                <summary class="voice-status">
+            <div>
+                <div class="voice-status">
                     <span class="status">
                         <span class="status-dot" id="status-indicator"></span>
                         <span id="connection-status">Disconnected</span>
                     </span>
-                    <span class="status-more">
-                        Mic &amp; connection
-                        <svg class="icon chevron" aria-hidden="true">
-                            <use href="#i-chevron-down" />
-                        </svg>
-                    </span>
-                </summary>
+                </div>
                 <div class="voice-details">
                     <div class="latency font-mono">
                         <span>Server <span id="server-latency">N/A</span></span>
                         <span>Peer <span id="webrtc-latency">N/A</span></span>
                     </div>
-                    <p class="user-tag">
-                        You: <span class="font-mono" id="fingerprint-display">Loading...</span>
-                    </p>
                 </div>
-            </details>
+            </div>
 
             <div class="voice-actions">
                 <button id="join-btn" class="btn btn-primary">

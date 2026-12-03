@@ -15,7 +15,6 @@ import {
     getDOMElements,
     initializeSensitivitySlider,
     initializeSettings,
-    initializeVoiceDetails,
     toggleMute,
     updateParticipantsList,
     updateUI
@@ -43,10 +42,6 @@ function initializeApp() {
         getDOMElements();
     roomIdDisplay.textContent = roomId;
 
-    const userIdDisplay = document.getElementById('fingerprint-display');
-    userIdDisplay.textContent = userId;
-    userIdDisplay.title = `Your User ID: ${userId} (shareable)`;
-
     joinBtn.addEventListener('click', joinRoom);
     leaveBtn.addEventListener('click', leaveRoom);
     muteBtn.addEventListener('click', toggleMute);
@@ -70,7 +65,6 @@ function initializeApp() {
     setMicrophoneSensitivity(loadMicLevel());
     initializeSensitivitySlider(setMicLevel);
     initializeSettings();
-    initializeVoiceDetails();
 
     updateUI();
     updateParticipantsList();
