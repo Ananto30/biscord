@@ -1,3 +1,4 @@
+import { playerName } from './player-names.js';
 import { getSharedState } from './shared-state.js';
 import { playerHue } from './ui.js';
 
@@ -30,7 +31,7 @@ export function displayChatMessage(message, senderId, timestamp, isOwn) {
     meta.className = 'msg-meta';
     if (!isOwn) {
         const sender = document.createElement('strong');
-        sender.textContent = `User ${senderId.substring(0, 6)}`;
+        sender.textContent = playerName(senderId);
         meta.append(sender);
     }
     const timeEl = document.createElement('span');

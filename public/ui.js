@@ -1,4 +1,5 @@
 // UI management and DOM interactions
+import { hashId, playerName } from './player-names.js';
 import { getSharedState, setState } from './shared-state.js';
 
 let elements = null;
@@ -83,9 +84,7 @@ export function updateUI() {
 // Each player gets a stable colour from their socket id, shared by the roster and the chat.
 // The 120-200 band is skipped: green is reserved for "speaking".
 export function playerHue(id) {
-    let hash = 0;
-    for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-    return (200 + (hash % 280)) % 360;
+    return (200 + (hashId(id) % 280)) % 360;
 }
 
 function participantRow({ label, avatar, isSpeaking, isMuted, hue, status }) {
@@ -101,8 +100,6 @@ function participantRow({ label, avatar, isSpeaking, isMuted, hue, status }) {
     </div>`;
 }
 
-const peerName = (id) => `User ${id.substring(0, 6)}`;
-
 // What the user should be told about direct (peer-to-peer) connectivity, or null if all is well
 function directConnectionAlert() {
     const { unsupportedReason, failedPeers } = getSharedState();
@@ -117,7 +114,7 @@ function directConnectionAlert() {
     return {
         title: 'Direct connection failed',
         text:
-            `Couldn't connect directly to ${failed.map(peerName).join(', ')}. Biscord only connects people straight ` +
+            `Couldn't connect directly to ${failed.map(playerName).join(', ')}. Biscord only connects people straight ` +
             'to each other, with no relay server, so a firewall, VPN or Wi-Fi with client isolation can block it. ' +
             'Try a different network or turn off your VPN.'
     };
@@ -152,7 +149,7 @@ export function updateParticipantsList() {
         peerIds
             .map((id) =>
                 participantRow({
-                    label: peerName(id),
+                    label: playerName(id),
                     avatar: id.substring(0, 2),
                     isSpeaking: speakingUsers[id],
                     isMuted: mutedUsers[id],

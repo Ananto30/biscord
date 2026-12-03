@@ -49,6 +49,15 @@ describe('participants roster', () => {
         assert.doesNotMatch(peerB, /#i-mic-off/);
     });
 
+    it('labels each peer with a funny name instead of a socket id', () => {
+        updateParticipantsList();
+        const [, peerA, peerB] = rows();
+
+        assert.match(peerA, /<span>[A-Z][a-z]+ [A-Z][a-z]+<\/span>/);
+        assert.match(peerB, /<span>[A-Z][a-z]+ [A-Z][a-z]+<\/span>/);
+        assert.doesNotMatch(peerA, /User /);
+    });
+
     it('announces a muted participant to screen readers', () => {
         getSharedState().mutedUsers[PEER_B] = true;
 
