@@ -1,5 +1,5 @@
 # Fully qualified so Podman and other runtimes don't prompt for (or guess) a registry
-FROM docker.io/library/node:22-alpine
+FROM docker.io/library/node:24-alpine
 
 WORKDIR /app
 

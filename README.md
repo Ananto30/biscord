@@ -45,7 +45,7 @@ docker compose exec biscord sh   # shell inside the container
 
 ### Option 2: Run with Node.js
 
-Requires Node.js 20 or newer.
+Requires Node.js 24 or newer.
 
 ```bash
 git clone https://github.com/Ananto30/biscord.git
