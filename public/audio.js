@@ -45,7 +45,11 @@ export async function setupAudioProcessing() {
 
     try {
         // Create audio context
-        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        // Match Opus's native 48kHz so the browser doesn't resample before encoding
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)({
+            sampleRate: 48000,
+            latencyHint: 'interactive'
+        });
         setState('audioContext', audioContext);
 
         // Create source from microphone stream
@@ -58,20 +62,6 @@ export async function setupAudioProcessing() {
         highPassFilter.Q.value = 0.7;
         setState('highPassFilter', highPassFilter);
 
-        // === Stage 2: Notch filters for specific noise frequencies ===
-        // Primary notch for 60Hz (AC hum)
-        const notchFilter60 = audioContext.createBiquadFilter();
-        notchFilter60.type = 'notch';
-        notchFilter60.frequency.value = 60;
-        notchFilter60.Q.value = 15;
-        setState('notchFilter60', notchFilter60);
-
-        // Secondary notch for 120Hz (harmonic)
-        const notchFilter120 = audioContext.createBiquadFilter();
-        notchFilter120.type = 'notch';
-        notchFilter120.frequency.value = 120;
-        notchFilter120.Q.value = 15;
-        setState('notchFilter120', notchFilter120);
 
         // === Stage 3: Mid-frequency boost for voice clarity ===
         const peakFilter = audioContext.createBiquadFilter();
@@ -97,31 +87,19 @@ export async function setupAudioProcessing() {
         compressor.release.value = 0.4;
         setState('compressor', compressor);
 
-        // === Stage 6: Secondary gentle compressor (looks-ahead compression) ===
-        const compressor2 = audioContext.createDynamicsCompressor();
-        compressor2.threshold.value = -18;
-        compressor2.knee.value = 20;
-        compressor2.ratio.value = 2;
-        compressor2.attack.value = 0.01;
-        compressor2.release.value = 0.3;
-        setState('compressor2', compressor2);
-
-        // === Stage 7: Gain control ===
+        // === Stage 6: Gain control ===
         const gainNode = audioContext.createGain();
         gainNode.gain.value = microphoneSensitivity;
         setState('gainNode', gainNode);
 
         // === Processing chain ===
-        // Microphone -> High-Pass -> Notch 60Hz -> Notch 120Hz -> Peak (clarity) -> 
-        // High-Shelf -> Compressor 1 -> Compressor 2 -> Gain -> Output
+        // Microphone -> High-Pass -> Peak (clarity) -> High-Shelf -> Compressor -> Gain -> Output
+        // (hum/noise removal is already done by the browser's noiseSuppression)
         source.connect(highPassFilter);
-        highPassFilter.connect(notchFilter60);
-        notchFilter60.connect(notchFilter120);
-        notchFilter120.connect(peakFilter);
+        highPassFilter.connect(peakFilter);
         peakFilter.connect(highShelf);
         highShelf.connect(compressor);
-        compressor.connect(compressor2);
-        compressor2.connect(gainNode);
+        compressor.connect(gainNode);
 
         // Create processed stream
         const processedStream = audioContext.createMediaStreamDestination();

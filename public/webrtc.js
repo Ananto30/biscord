@@ -16,6 +16,31 @@ export const configuration = {
     rtcpMuxPolicy: 'require'
 };
 
+// Opus at 64 kbps mono is Discord's default voice bitrate; browsers default to ~32 kbps.
+const VOICE_MAX_BITRATE = 64000;
+
+// Raise Opus bitrate and mark the track as speech. Needs a negotiated sender, so call once connected.
+export async function applyAudioSenderQuality(pc) {
+    for (const sender of pc.getSenders()) {
+        if (sender.track?.kind !== 'audio') continue;
+
+        sender.track.contentHint = 'speech';
+
+        try {
+            const params = sender.getParameters();
+            if (!params.encodings || params.encodings.length === 0) {
+                params.encodings = [{}];
+            }
+            params.encodings[0].maxBitrate = VOICE_MAX_BITRATE;
+            params.encodings[0].priority = 'high';
+            params.encodings[0].networkPriority = 'high';
+            await sender.setParameters(params);
+        } catch (error) {
+            console.warn('Could not set audio sender parameters:', error);
+        }
+    }
+}
+
 // Process pending ICE candidates after remote description is set
 export async function processPendingIceCandidates(userId) {
     const { pendingIceCandidates, peerConnections } = getSharedState();
@@ -53,26 +78,12 @@ export function createPeerConnection(userId, isInitiator) {
     const pc = new RTCPeerConnection(configuration);
     peerConnections[userId] = pc;
 
-    // Add local stream to peer connection FIRST, then set codec preferences
+    // Add local stream to peer connection (Opus is already the browsers' default audio codec)
     if (localStream) {
         const audioTracks = localStream.getAudioTracks();
         if (audioTracks.length > 0) {
-            audioTracks.forEach((track, index) => {
-                const sender = pc.addTrack(track, localStream);
-
-                // Set codec preferences on the sender for better audio quality (if supported)
-                try {
-                    const audioCodecs = RTCRtpSender.getCapabilities('audio').codecs;
-                    // Prioritize high-quality codecs (Opus > G722 > PCMU/PCMA)
-                    const preferredCodecs = audioCodecs.filter(codec =>
-                        codec.mimeType.toLowerCase().includes('opus')
-                    );
-                    if (preferredCodecs.length > 0 && sender.setCodecPreferences) {
-                        sender.setCodecPreferences(preferredCodecs);
-                    }
-                } catch (error) {
-                    console.warn('Codec preferences not available or not supported');
-                }
+            audioTracks.forEach((track) => {
+                pc.addTrack(track, localStream);
             });
         } else {
             console.warn('❌ No audio tracks found in local stream for peer:', userId);
@@ -116,6 +127,7 @@ export function createPeerConnection(userId, isInitiator) {
                 clearTimeout(reconnectionTimers[userId]);
                 delete reconnectionTimers[userId];
             }
+            applyAudioSenderQuality(pc);
             updateParticipantsList();
         } else if (pc.connectionState === 'failed') {
             attemptReconnection(userId);
