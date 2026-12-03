@@ -2,15 +2,15 @@
 
 ## TURN server
 
-Coturn runs from `../turnserver` (podman, 512 MB). biscord serves short-lived credentials at
-`/api/ice-servers` when `TURN_URLS` and `TURN_SECRET` are set (`src/turn.js`).
+Cloudflare TURN (`turn.cloudflare.com`, free tier). biscord exchanges the TURN key for 24h credentials
+at `/api/ice-servers` (`src/turn.js`) and caches them for an hour. Set `TURN_KEY_ID` and
+`TURN_KEY_API_TOKEN` in `.env`.
 
-- [x] Run a TURN server (coturn)
-- [x] Add its URL to `iceServers` (fetched from `/api/ice-servers` in `public/webrtc.js`)
+- [x] Add TURN URLs to `iceServers` (fetched from `/api/ice-servers` in `public/webrtc.js`)
 - [x] Serve short-lived credentials from the server instead of hardcoding them in client code
-- [ ] Point `turn.azizul.online` (DNS-only, not proxied) at the public IP and forward 3478 and 49160-49200 on the router
-- [ ] TLS on 443/5349 for networks that block everything except HTTPS
+- [ ] Create the TURN key in the Cloudflare dashboard and put it in `.env`
 - [ ] Confirm relayed calls work by forcing `iceTransportPolicy: 'relay'` in a test session
+- [ ] Rate-limit `/api/ice-servers` if abuse of the TURN quota becomes a concern
 
 ## Mesh topology
 

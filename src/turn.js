@@ -1,22 +1,46 @@
 /**
  * TURN credentials
- * Mints short-lived credentials for coturn's use-auth-secret mode
+ * Exchanges a Cloudflare TURN key for short-lived ICE server credentials
  */
 
-import { createHmac } from 'node:crypto';
+const CREDENTIAL_TTL_SECONDS = 24 * 60 * 60;
+// Credentials are valid for 24h, so reusing them for an hour keeps every client well inside their lifetime
+const CACHE_MS = 60 * 60 * 1000;
 
-const TURN_URLS = (process.env.TURN_URLS ?? '')
-    .split(',')
-    .map((url) => url.trim())
-    .filter(Boolean);
-const TURN_SECRET = process.env.TURN_SECRET;
-const TURN_CREDENTIAL_TTL_SECONDS = 6 * 60 * 60;
+let cached = null; // { iceServers, fetchedAt }
 
-// Returns null when TURN isn't configured
-export function createTurnCredentials(now = Date.now()) {
-    if (!TURN_SECRET || TURN_URLS.length === 0) return null;
+export function resetTurnCache() {
+    cached = null;
+}
 
-    const username = String(Math.floor(now / 1000) + TURN_CREDENTIAL_TTL_SECONDS);
-    const credential = createHmac('sha1', TURN_SECRET).update(username).digest('base64');
-    return { urls: TURN_URLS, username, credential };
+async function fetchIceServers() {
+    const { TURN_KEY_ID, TURN_KEY_API_TOKEN } = process.env;
+    const response = await fetch(
+        `https://rtc.live.cloudflare.com/v1/turn/keys/${TURN_KEY_ID}/credentials/generate-ice-servers`,
+        {
+            method: 'POST',
+            headers: {
+                Authorization: `Bearer ${TURN_KEY_API_TOKEN}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ ttl: CREDENTIAL_TTL_SECONDS })
+        }
+    );
+    if (!response.ok) throw new Error(`Cloudflare TURN returned HTTP ${response.status}`);
+
+    return (await response.json()).iceServers;
+}
+
+// ICE servers to hand to clients. Empty when TURN isn't configured or Cloudflare is unreachable
+// and nothing is cached, so callers can still fall back to STUN.
+export async function getTurnIceServers(now = Date.now()) {
+    if (!process.env.TURN_KEY_ID || !process.env.TURN_KEY_API_TOKEN) return [];
+    if (cached && now - cached.fetchedAt < CACHE_MS) return cached.iceServers;
+
+    try {
+        cached = { iceServers: await fetchIceServers(), fetchedAt: now };
+    } catch (error) {
+        console.error('Could not generate TURN credentials:', error);
+    }
+    return cached?.iceServers ?? [];
 }
