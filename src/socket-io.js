@@ -15,6 +15,11 @@ export function attachSocketIO(fastify, corsOrigins = false) {
     });
 
     fastify.decorate('io', io);
+    // Fastify waits for every connection to end before running onClose hooks, and an open WebSocket never ends
+    // on its own. Disconnect clients first (preClose runs before that wait) or shutdown hangs until SIGKILL.
+    fastify.addHook('preClose', async () => {
+        io.disconnectSockets(true);
+    });
     fastify.addHook('onClose', async () => {
         await io.close();
     });
