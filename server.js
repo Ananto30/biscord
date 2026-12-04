@@ -12,6 +12,7 @@ import { fileURLToPath } from 'url';
 // Import modules
 import { cleanupStaleRooms, roomsCache } from './src/cache.js';
 import { config } from './src/config.js';
+import { revalidateAlways } from './src/static-cache.js';
 import { registerRoutes } from './src/routes.js';
 import { attachSocketIO } from './src/socket-io.js';
 import { registerSocketHandlers } from './src/socket-handlers.js';
@@ -44,14 +45,16 @@ await fastify.register(fastifyHelmet, {
 // Register static file serving
 await fastify.register(fastifyStatic, {
     root: path.join(__dirname, 'public'),
-    prefix: '/public/'
+    prefix: '/public/',
+    ...revalidateAlways
 });
 
 // Noise cancellation (RNNoise) files, served straight from the npm package instead of copying them into public/
 await fastify.register(fastifyStatic, {
     root: path.join(__dirname, 'node_modules/@sapphi-red/web-noise-suppressor/dist'),
     prefix: '/vendor/noise-suppressor/',
-    decorateReply: false
+    decorateReply: false,
+    ...revalidateAlways
 });
 
 // Socket.IO shares Fastify's HTTP server. Without CORS_ORIGINS only same-origin pages can connect.
