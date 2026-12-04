@@ -522,6 +522,15 @@ body[data-connected='true'] .status-dot {
     box-shadow: 0 0 0 2px color-mix(in oklab, var(--mint) 30%, transparent);
 }
 
+body[data-server='down'] .status {
+    color: var(--coral);
+}
+
+body[data-server='down'] .status-dot {
+    background: var(--coral);
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--coral) 30%, transparent);
+}
+
 
 .voice-details {
     display: flex;

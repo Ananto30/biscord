@@ -30,7 +30,7 @@ const lowestFreeSlot = (socketIds, slots) => {
 /**
  * Register Socket.IO event handlers
  */
-export function registerSocketHandlers(fastify, saveCallback, { maxRoomSize = DEFAULT_MAX_ROOM_SIZE, limits } = {}) {
+export function registerSocketHandlers(fastify, { maxRoomSize = DEFAULT_MAX_ROOM_SIZE, limits } = {}) {
     if (maxRoomSize > MAX_ROOM_SIZE_LIMIT) {
         throw new Error(`maxRoomSize must be at most ${MAX_ROOM_SIZE_LIMIT} (each player needs a unique name), got ${maxRoomSize}.`);
     }
@@ -59,7 +59,7 @@ export function registerSocketHandlers(fastify, saveCallback, { maxRoomSize = DE
             socket.leave(roomId);
             mutedSockets.delete(socket.id);
             socketSlots.delete(socket.id);
-            removeUserFromRoom(roomId, socket.id, saveCallback);
+            removeUserFromRoom(roomId, socket.id);
             socket.to(roomId).emit('user-left', socket.id);
 
             const remaining = getRoomInfo(roomId)?.userCount ?? 0;
@@ -95,7 +95,7 @@ export function registerSocketHandlers(fastify, saveCallback, { maxRoomSize = DE
             socket.emit('player-slots', slots);
             socket.emit('existing-users', existingUsers);
             socket.emit('muted-users', existingUsers.filter((id) => mutedSockets.has(id)));
-            addUserToRoom(roomId, userId, socket.id, saveCallback);
+            addUserToRoom(roomId, userId, socket.id);
             socket.to(roomId).emit('user-joined', { id: socket.id, slot });
 
             console.log(`Room ${roomId} now has ${getRoomInfo(roomId).userCount} unique users`);

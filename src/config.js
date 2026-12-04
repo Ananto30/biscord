@@ -83,7 +83,6 @@ export function loadConfig(env = process.env) {
         trustProxy: parseTrustProxy(env.TRUST_PROXY),
         // false: same-origin only. '*': any origin. Otherwise a list of allowed origins.
         corsOrigins: parseCorsOrigins(env.CORS_ORIGINS),
-        roomsFile: env.ROOMS_FILE || '',
         analytics: analyticsRequested ? { username: adminUsername, password: adminPassword, jwtSecret } : null
     };
 }

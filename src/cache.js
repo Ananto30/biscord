@@ -1,6 +1,7 @@
 /**
  * Cache Layer Management
- * Handles in-memory caching for rooms, users, and socket mappings
+ * Handles in-memory caching for rooms, users, and socket mappings.
+ * Nothing is persisted: after a restart every client reconnects and rejoins, which rebuilds this state.
  */
 
 // In-memory cache for fast access
@@ -45,7 +46,7 @@ export function getRoomSockets(roomId) {
 /**
  * Add user to room
  */
-export function addUserToRoom(roomId, userId, socketId, saveCallback) {
+export function addUserToRoom(roomId, userId, socketId) {
     // Create room if it doesn't exist
     if (!roomsCache.has(roomId)) {
         roomsCache.set(roomId, {
@@ -71,11 +72,6 @@ export function addUserToRoom(roomId, userId, socketId, saveCallback) {
     socketUserCache.set(socketId, userId);
     socketRoomCache.set(socketId, roomId);
 
-    // Save asynchronously (only rooms data)
-    if (saveCallback) {
-        saveCallback();
-    }
-
     console.log(`User ${userId} (socket: ${socketId}) added to room ${roomId}`);
     return room;
 }
@@ -83,7 +79,7 @@ export function addUserToRoom(roomId, userId, socketId, saveCallback) {
 /**
  * Remove user from room
  */
-export function removeUserFromRoom(roomId, socketId, saveCallback) {
+export function removeUserFromRoom(roomId, socketId) {
     if (!roomsCache.has(roomId)) return false;
 
     const userId = socketUserCache.get(socketId);
@@ -115,11 +111,6 @@ export function removeUserFromRoom(roomId, socketId, saveCallback) {
         console.log(`Room ${roomId} deleted (empty)`);
     } else {
         room.metadata.lastActivity = new Date().toISOString();
-    }
-
-    // Save asynchronously (only rooms data)
-    if (saveCallback) {
-        saveCallback();
     }
 
     return true;
@@ -159,38 +150,6 @@ export function getUserInfo(userId) {
     };
 }
 
-/**
- * Populate cache from data object
- */
-export function populateCache(data) {
-    Object.entries(data).forEach(([roomId, roomData]) => {
-        if (roomId.startsWith('_')) return; // Skip metadata fields
-
-        roomsCache.set(roomId, {
-            userIds: new Set(roomData.userIds || []),
-            metadata: roomData.metadata || {
-                created: new Date().toISOString(),
-                lastActivity: new Date().toISOString()
-            }
-        });
-    });
-}
-
-/**
- * Serialize cache to object for saving
- */
-export function serializeCache() {
-    const dataToSave = {};
-
-    roomsCache.forEach((roomData, roomId) => {
-        dataToSave[roomId] = {
-            userIds: Array.from(roomData.userIds),
-            metadata: roomData.metadata
-        };
-    });
-
-    return dataToSave;
-}
 
 /**
  * Cleanup stale rooms

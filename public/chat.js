@@ -13,9 +13,9 @@ const WELCOME_HTML = `
 `;
 
 export function sendMessage() {
-    const { isConnected, socket } = getSharedState();
+    const { isConnected, serverDown, socket } = getSharedState();
     const message = chatInput.value.trim();
-    if (!message || !isConnected) return;
+    if (!message || !isConnected || serverDown) return;
 
     socket.emit('chat-message', { message });
     displayChatMessage(message, socket.id, new Date().toISOString(), true);

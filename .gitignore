@@ -36,8 +36,4 @@ Thumbs.db
 dist/
 build/
 
-# Room data storage
-rooms-data.json
-
-
 .env

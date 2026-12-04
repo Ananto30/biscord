@@ -45,7 +45,7 @@ function icon(name, size = '') {
 
 // Reflect connection and mute state in the controls
 export function updateUI() {
-    const { isConnected, isMuted, unsupportedReason } = getSharedState();
+    const { isConnected, isMuted, unsupportedReason, serverDown } = getSharedState();
     const {
         joinBtn,
         leaveBtn,
@@ -57,16 +57,17 @@ export function updateUI() {
     } = getDOMElements();
 
     document.body.dataset.connected = String(isConnected);
+    document.body.dataset.server = serverDown ? 'down' : 'up';
 
     joinBtn.hidden = isConnected;
-    joinBtn.disabled = Boolean(unsupportedReason);
+    joinBtn.disabled = Boolean(unsupportedReason) || serverDown;
     leaveBtn.hidden = !isConnected;
     muteBtn.hidden = !isConnected;
 
     [chatInput, sendBtn].forEach((el) => {
-        el.disabled = !isConnected;
+        el.disabled = !isConnected || serverDown;
     });
-    chatInput.placeholder = isConnected ? 'Message the room' : 'Join voice to chat';
+    chatInput.placeholder = serverDown ? 'Reconnecting…' : isConnected ? 'Message the room' : 'Join voice to chat';
 
     muteBtn.innerHTML = `${icon(isMuted ? 'mic-off' : 'mic', 'icon-lg')}<span>${isMuted ? 'Unmute' : 'Mute'}</span>`;
     muteBtn.setAttribute('aria-pressed', String(isMuted));
@@ -78,7 +79,7 @@ export function updateUI() {
     quickMuteBtn.setAttribute('aria-label', isMuted ? 'Unmute microphone' : 'Mute microphone');
     quickMuteBtn.classList.toggle('muted', isMuted);
 
-    connectionStatus.textContent = isConnected ? 'Connected' : 'Disconnected';
+    connectionStatus.textContent = serverDown ? 'Server unreachable, reconnecting…' : isConnected ? 'Connected' : 'Disconnected';
 }
 
 // Each player gets a stable colour from their socket id, shared by the roster and the chat.

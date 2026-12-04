@@ -7,6 +7,7 @@ import {
 } from './audio.js';
 import { clearChatMessages, sendMessage } from './chat.js';
 import { resetLatencyDisplay, startLatencyMonitoring, stopLatencyMonitoring } from './latency.js';
+import { watchConnection } from './reconnect.js';
 import { loadMicLevel, saveMicLevel } from './settings.js';
 import { getSharedState, setState } from './shared-state.js';
 import { setupSocketHandlers } from './socket-handlers.js';
@@ -37,6 +38,7 @@ function initializeApp() {
     setState('socket', socket);
     setState('unsupportedReason', getUnsupportedReason());
     setupSocketHandlers(socket);
+    watchConnection(socket, { onLost: handleServerLost, onRestored: handleServerRestored });
 
     // joinRoom() already switched the UI to "connected" before the server answered, so undo that
     socket.on('join-rejected', ({ reason, maxRoomSize } = {}) => {
@@ -98,14 +100,18 @@ async function joinRoom() {
         });
 
         await setupAudioProcessing(micStream);
-        const { socket, roomId, userId, localStream } = getSharedState();
+        const { socket, roomId, userId, localStream, serverDown } = getSharedState();
         startSpeakingDetector('self', localStream);
 
-        socket.emit('join-room', { roomId, userId });
+        // While the server is unreachable (it can drop during the mic prompt) emitting would only be buffered and
+        // then sent twice, once on its own and once by handleServerRestored(), which joins for us when it is back
+        if (!serverDown) {
+            socket.emit('join-room', { roomId, userId });
+            startLatencyMonitoring();
+        }
 
         setState('isConnected', true);
         updateUI();
-        startLatencyMonitoring();
     } catch (error) {
         console.error('Error joining room:', error);
         stopAudioProcessing();
@@ -113,18 +119,47 @@ async function joinRoom() {
     }
 }
 
-function leaveRoom() {
-    const { socket, peerConnections } = getSharedState();
+// Forget the room we were in: every peer connection, plus the per-peer state keyed by socket id
+function resetRoomState() {
+    Object.keys(getSharedState().peerConnections).forEach(cleanupPeerConnection);
+    setState('mutedUsers', {});
+    setState('playerSlots', {});
+}
 
-    Object.keys(peerConnections).forEach(cleanupPeerConnection);
+function leaveRoom() {
+    const { socket } = getSharedState();
+
+    resetRoomState();
     stopAudioProcessing();
     socket.emit('leave-room');
     stopLatencyMonitoring();
     clearChatMessages();
 
     setState('isConnected', false);
-    setState('mutedUsers', {});
-    setState('playerSlots', {});
+    updateUI();
+    updateParticipantsList();
+}
+
+function handleServerLost() {
+    setState('serverDown', true);
+    stopLatencyMonitoring();
+    updateUI();
+}
+
+// Rooms live only in server memory, so after a restart the server knows nothing about us. Our socket id changed
+// too, which makes every existing peer connection stale. Start over in the same room, keeping the open microphone.
+function handleServerRestored() {
+    setState('serverDown', false);
+
+    const { isConnected, isMuted, socket, roomId, userId } = getSharedState();
+    if (isConnected) {
+        resetRoomState();
+
+        socket.emit('join-room', { roomId, userId });
+        if (isMuted) socket.emit('mute-state', { muted: true });
+        startLatencyMonitoring();
+    }
+
     updateUI();
     updateParticipantsList();
 }

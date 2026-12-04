@@ -15,7 +15,7 @@ beforeEach(async () => {
     fastify = Fastify();
     attachSocketIO(fastify);
     await fastify.ready();
-    registerSocketHandlers(fastify, () => {});
+    registerSocketHandlers(fastify);
     await fastify.listen({ port: 0, host: '127.0.0.1' });
     url = `http://127.0.0.1:${fastify.server.address().port}`;
     clients = [];

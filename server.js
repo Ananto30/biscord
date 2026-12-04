@@ -12,7 +12,6 @@ import { fileURLToPath } from 'url';
 // Import modules
 import { cleanupStaleRooms, roomsCache } from './src/cache.js';
 import { config } from './src/config.js';
-import { loadRoomsData, saveRoomsDataAsync, saveRoomsDataSync } from './src/file-ops.js';
 import { registerRoutes } from './src/routes.js';
 import { attachSocketIO } from './src/socket-io.js';
 import { registerSocketHandlers } from './src/socket-handlers.js';
@@ -50,17 +49,6 @@ await fastify.register(fastifyStatic, {
 // Socket.IO shares Fastify's HTTP server. Without CORS_ORIGINS only same-origin pages can connect.
 attachSocketIO(fastify, config.corsOrigins);
 
-// Storage configuration
-const ROOMS_FILE = config.roomsFile || path.join(__dirname, 'rooms-data.json');
-
-// ===== INITIALIZATION =====
-
-// Load rooms data from file
-await loadRoomsData(ROOMS_FILE);
-
-// Create a callback for save operations
-const saveCallback = () => saveRoomsDataAsync(ROOMS_FILE);
-
 // ===== ROUTE REGISTRATION =====
 
 registerRoutes(fastify);
@@ -68,11 +56,10 @@ registerRoutes(fastify);
 // ===== PERIODIC CLEANUP =====
 
 // Periodic cleanup of old/empty rooms (runs every 5 minutes)
-setInterval(async () => {
+setInterval(() => {
     const cleaned = cleanupStaleRooms();
     if (cleaned > 0) {
         console.log(`Cleaned up ${cleaned} stale rooms`);
-        await saveRoomsDataSync(ROOMS_FILE);
     }
 }, 5 * 60 * 1000); // Every 5 minutes
 
@@ -81,7 +68,7 @@ setInterval(async () => {
 fastify.ready((err) => {
     if (err) throw err;
 
-    registerSocketHandlers(fastify, saveCallback, { maxRoomSize: config.maxRoomSize });
+    registerSocketHandlers(fastify, { maxRoomSize: config.maxRoomSize });
 });
 
 // ===== SERVER START =====
@@ -104,11 +91,7 @@ const start = async () => {
 const gracefulShutdown = async (signal) => {
     console.log(`\n${signal} received, shutting down gracefully...`);
 
-    // Save current state (only rooms data)
-    await saveRoomsDataSync(ROOMS_FILE);
-    console.log('Data saved');
-
-    // Close server
+    // Close server (this disconnects every client; their browsers reconnect and rejoin when the server is back)
     await fastify.close();
     console.log('Server closed');
 

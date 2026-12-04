@@ -4,6 +4,7 @@ const state = {
     roomId: null,
     userId: null,
     isConnected: false,
+    serverDown: false, // the socket lost the server and is trying to get back
     isMuted: false,
     micStream: null, // raw microphone stream
     localStream: null, // processed stream sent to peers

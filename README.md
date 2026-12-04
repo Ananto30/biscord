@@ -27,13 +27,13 @@ docker compose up -d
 
 The server starts on `http://localhost:3001`. No configuration is needed: with no admin credentials the analytics dashboard is simply turned off. To change anything, copy `.env.example` to `.env` and edit it (see [Configuration](#configuration)).
 
-Room data is kept in the `biscord-data` volume, and the container runs as an unprivileged user. Compose needs v2.24 or newer.
+The container runs as an unprivileged user and stores nothing on disk, so there is no volume to manage. Compose needs v2.24 or newer.
 
 Without Compose, build and run the image directly:
 
 ```bash
 docker build -f Containerfile -t biscord .
-docker run -d --name biscord-app -p 3001:3001 -v biscord-data:/data biscord
+docker run -d --name biscord-app -p 3001:3001 biscord
 ```
 
 ```bash
@@ -67,7 +67,6 @@ All settings are environment variables and all are optional.
 | `MAX_ROOM_SIZE` | `10` | Most people allowed in one room (at most `444`, because every player needs a unique name). Everyone connects to everyone directly, so cost grows quickly with room size. |
 | `TRUST_PROXY` | off | Set to `1` (or `true`, or a list of proxy IPs/CIDRs) when running behind a reverse proxy, so the real client IP is used for login rate limiting. Leave unset when exposed directly. |
 | `CORS_ORIGINS` | same-origin only | Comma separated origins (or `*`) allowed to connect from other sites |
-| `ROOMS_FILE` | `./rooms-data.json` | Where room data is saved (`/data/rooms-data.json` in containers) |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `JWT_SECRET` | unset | Enable the analytics dashboard. Biscord refuses to start if the password is under 12 characters, the secret is under 32 characters, or either is still the example value. |
 
 ## Running in production
@@ -151,7 +150,7 @@ What the servers do see:
 
 * Peer-to-peer: All voice data is sent directly between users, and the server never handles media
 * Open source: Code is transparent and auditable
-* No data collection: Biscord has no accounts and doesn't store personal data. Room data (random room and user IDs) is saved to `ROOMS_FILE`.
+* No data collection: Biscord has no accounts and doesn't store personal data. Rooms exist only in memory and disappear when the server stops.
 * Environment variables: All secrets are configured via environment variables or a `.env` file (included in `.gitignore`)
 * Limits: rooms hold at most `MAX_ROOM_SIZE` people. Each connection has per-event rate limits (joins, signaling, chat, mute/ping): events over the limit are dropped, and a connection that keeps flooding is disconnected. Messages over 64 KB are refused.
 * Room and user IDs are limited to letters, digits, `-` and `_` (max 64 characters)
@@ -168,6 +167,7 @@ For production deployment:
 * Voice is sent as Opus at 64 kbps mono
 * STUN servers are used only for address discovery; there is no TURN or relay (see above)
 * Rooms are automatically cleaned up when empty
+* Nothing is persisted. If the server restarts, the room page shows "Server unreachable, reconnecting…", and once the server is back everyone who was in a room rejoins it automatically (the microphone stays open, so there is no new permission prompt). Expect a few seconds of silence while the direct connections are set up again.
 * See [TODO.md](TODO.md) for planned work (scaling beyond mesh)
 
 ## Contributing

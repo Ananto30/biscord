@@ -3,6 +3,5 @@ node_modules
 .env
 .env.*
 !.env.example
-rooms-data.json
 *.log
 test

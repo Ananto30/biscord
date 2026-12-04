@@ -11,11 +11,8 @@ COPY server.js ./
 COPY src ./src
 COPY public ./public
 
-# Room data lives in a volume so it survives container rebuilds, and the app never runs as root
-RUN mkdir /data && chown node:node /data
-ENV NODE_ENV=production \
-    ROOMS_FILE=/data/rooms-data.json
-VOLUME /data
+# The app never runs as root
+ENV NODE_ENV=production
 USER node
 
 EXPOSE 3001
