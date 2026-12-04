@@ -4,18 +4,18 @@ A lightweight, open-source Discord alternative for web-based voice chat. Create 
 
 ## Features
 
-* 🎙️ **Voice Chat**: Real-time peer-to-peer voice communication
-* 🚪 **Room System**: Automatic room creation with unique IDs
-* 🔗 **Easy Sharing**: Copy room links to invite others
-* 🔇 **Mute Control**: Toggle your microphone on/off
-* 👥 **Participant List**: See who's in the room
-* 📊 **Analytics Dashboard**: Optional admin-only analytics page at `/analytics`
-* 📱 **Web-Based**: No downloads or installation—works in any modern browser
-* 🔓 **Open Source**: Community-driven development, fully transparent
+* Voice Chat: Real-time peer-to-peer voice communication
+* Room System: Automatic room creation with unique IDs
+* Easy Sharing: Copy room links to invite others
+* Mute Control: Toggle your microphone on/off
+* Participant List: See who's in the room
+* Analytics Dashboard: Optional admin-only analytics page at `/analytics`
+* Web-Based: No downloads or installation needed, and it works in any modern browser
+* Open Source: Community-driven development, fully transparent
 
 ## Installation
 
-### Option 1: Containers (Recommended)
+### Option 1: containers (recommended)
 
 Biscord ships a `Containerfile` and a `compose.yaml`, so any OCI-compatible runtime works: Docker, Podman, nerdctl and so on. The examples use `docker`; with Podman, substitute `podman` (for example `podman compose up -d`).
 
@@ -95,9 +95,9 @@ location / {
 
 ## API
 
-### Socket.IO Events
+### Socket.IO events
 
-**Client → Server:**
+Client to server:
 
 * `join-room`: Join a room (`{ roomId, userId }`). Answered with `existing-users`, or `join-rejected`.
 * `leave-room`: Leave the current room
@@ -105,7 +105,7 @@ location / {
 * `chat-message`: Send a chat message to the current room
 * `ping`: Latency check, answered through the acknowledgement callback
 
-**Server → Client:**
+Server to client:
 
 * `existing-users`: Socket IDs already in the room
 * `player-slots`: Map of socket ID to slot for everyone in the room (sent before `existing-users`). A slot is unique within a room and maps to a name and animal on the client.
@@ -114,9 +114,9 @@ location / {
 * `offer` / `answer` / `ice-candidate`: Relayed WebRTC signaling (with `from`)
 * `chat-message`: Chat message from another user
 
-## Analytics Dashboard
+## Analytics dashboard
 
-The application includes an optional admin-only analytics dashboard at `/analytics`. It is **off by default** and returns 404 until you set `ADMIN_USERNAME`, `ADMIN_PASSWORD` and `JWT_SECRET` (generate the secret with `openssl rand -hex 32`).
+The application includes an optional admin-only analytics dashboard at `/analytics`. It is off by default and returns 404 until you set `ADMIN_USERNAME`, `ADMIN_PASSWORD` and `JWT_SECRET` (generate the secret with `openssl rand -hex 32`).
 
 Logins are limited to 3 failed attempts per hour per IP address. Behind a reverse proxy, set `TRUST_PROXY` so that limit sees the real client IP.
 
@@ -129,11 +129,11 @@ The analytics page provides:
 
 ## Why no TURN or relay server
 
-Biscord is **direct peer-to-peer only**. There is no TURN server, no relay and no media server, by design:
+Biscord is direct peer-to-peer only. There is no TURN server, no relay and no media server, by design:
 
-* **No middleman**: your voice goes straight from your browser to the other person's browser, encrypted with DTLS-SRTP. Nothing in between can carry, record or meter it.
-* **No cost or abuse surface**: a TURN server relays other people's traffic, so a leaked credential means someone else's bandwidth bill. Biscord has no such service to leak or pay for.
-* **No secrets to run it**: the only secrets are the admin login and JWT key.
+* No middleman: your voice goes straight from your browser to the other person's browser, encrypted with DTLS-SRTP. Nothing in between can carry, record or meter it.
+* No cost or abuse surface: a TURN server relays other people's traffic, so a leaked credential means someone else's bandwidth bill. Biscord has no such service to leak or pay for.
+* No secrets to run it: the only secrets are the admin login and JWT key.
 
 The trade-off is that some networks can't make a direct connection. Examples are Wi-Fi with client isolation, strict firewalls, some VPNs and carrier-grade NAT. Biscord does not hide this: when a direct connection isn't possible, it tells you right away (see below) instead of failing silently.
 
@@ -144,17 +144,17 @@ What the servers do see:
 
 ### When a direct connection can't be made
 
-* **Unsupported browser**: if the browser has no WebRTC, no microphone access, or isn't on HTTPS, the Join button is disabled and a message explains why.
-* **Connection failed**: if a direct connection to someone can't be set up within 15 seconds, or fails, a "Direct connection failed" message names who couldn't connect, and that person is marked "no direct connection" in the participant list. Try another network, turn off any VPN, or switch off client/AP isolation on the Wi-Fi.
+* Unsupported browser: if the browser has no WebRTC, no microphone access, or isn't on HTTPS, the Join button is disabled and a message explains why.
+* Connection failed: if a direct connection to someone can't be set up within 15 seconds, or fails, a "Direct connection failed" message names who couldn't connect, and that person is marked "no direct connection" in the participant list. Try another network, turn off any VPN, or switch off client/AP isolation on the Wi-Fi.
 
-## Security & Privacy
+## Security and privacy
 
-* **Peer-to-Peer**: All voice data is transmitted directly between users—the server never handles media
-* **Open Source**: Code is transparent and auditable
-* **No Data Collection**: Biscord has no accounts and doesn't store personal data. Room data (random room and user IDs) is saved to `ROOMS_FILE`.
-* **Environment Variables**: All secrets are configured via environment variables or a `.env` file (included in `.gitignore`)
-* **Limits**: rooms hold at most `MAX_ROOM_SIZE` people. Each connection has per-event rate limits (joins, signaling, chat, mute/ping): events over the limit are dropped, and a connection that keeps flooding is disconnected. Messages over 64 KB are refused.
-* **Room and user IDs** are limited to letters, digits, `-` and `_` (max 64 characters)
+* Peer-to-peer: All voice data is sent directly between users, and the server never handles media
+* Open source: Code is transparent and auditable
+* No data collection: Biscord has no accounts and doesn't store personal data. Room data (random room and user IDs) is saved to `ROOMS_FILE`.
+* Environment variables: All secrets are configured via environment variables or a `.env` file (included in `.gitignore`)
+* Limits: rooms hold at most `MAX_ROOM_SIZE` people. Each connection has per-event rate limits (joins, signaling, chat, mute/ping): events over the limit are dropped, and a connection that keeps flooding is disconnected. Messages over 64 KB are refused.
+* Room and user IDs are limited to letters, digits, `-` and `_` (max 64 characters)
 
 For production deployment:
 
@@ -172,7 +172,7 @@ For production deployment:
 
 ## Contributing
 
-Contributions are welcome! Whether it's bug fixes, features, or documentation—feel free to open issues and pull requests.
+Contributions are welcome. Bug fixes, features, and documentation all count, so open an issue or a pull request.
 
 ## License
 
