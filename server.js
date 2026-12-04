@@ -32,7 +32,8 @@ const fastify = Fastify({
 await fastify.register(fastifyHelmet, {
     contentSecurityPolicy: {
         directives: {
-            'script-src': ["'self'"],
+            // 'wasm-unsafe-eval' lets the noise cancellation worklet compile its WebAssembly, and nothing else
+            'script-src': ["'self'", "'wasm-unsafe-eval'"],
             'script-src-attr': ["'none'"],
             'upgrade-insecure-requests': null
         }
@@ -44,6 +45,13 @@ await fastify.register(fastifyHelmet, {
 await fastify.register(fastifyStatic, {
     root: path.join(__dirname, 'public'),
     prefix: '/public/'
+});
+
+// Noise cancellation (RNNoise) files, served straight from the npm package instead of copying them into public/
+await fastify.register(fastifyStatic, {
+    root: path.join(__dirname, 'node_modules/@sapphi-red/web-noise-suppressor/dist'),
+    prefix: '/vendor/noise-suppressor/',
+    decorateReply: false
 });
 
 // Socket.IO shares Fastify's HTTP server. Without CORS_ORIGINS only same-origin pages can connect.

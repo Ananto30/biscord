@@ -8,6 +8,7 @@ A lightweight, open-source Discord alternative for web-based voice chat. Create 
 * Room System: Automatic room creation with unique IDs
 * Easy Sharing: Copy room links to invite others
 * Mute Control: Toggle your microphone on/off
+* Noise Cancellation: On by default. [RNNoise](https://github.com/xiph/rnnoise) (a small neural network, the open-source counterpart of Discord's Krisp) runs in your browser and strips keyboard, fan and background noise from your mic before it is sent. Switch it off in Settings to use the browser's own noise suppression instead. It needs a 48 kHz microphone and falls back to the browser's suppression if it can't run
 * Participant List: See who's in the room
 * Analytics Dashboard: Optional admin-only analytics page at `/analytics`
 * Web-Based: No downloads or installation needed, and it works in any modern browser

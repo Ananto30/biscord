@@ -8,12 +8,14 @@ import {
 import { clearChatMessages, sendMessage } from './chat.js';
 import { resetLatencyDisplay, startLatencyMonitoring, stopLatencyMonitoring } from './latency.js';
 import { watchConnection } from './reconnect.js';
-import { loadMicLevel, saveMicLevel } from './settings.js';
+import { micAudioConstraints } from './noise-cancellation.js';
+import { loadMicLevel, loadNoiseCancellation, saveMicLevel, saveNoiseCancellation } from './settings.js';
 import { getSharedState, setState } from './shared-state.js';
 import { setupSocketHandlers } from './socket-handlers.js';
 import {
     copyRoomUrl,
     getDOMElements,
+    initializeNoiseCancellationToggle,
     initializeSensitivitySlider,
     initializeSettings,
     toggleMute,
@@ -72,6 +74,8 @@ function initializeApp() {
     });
     setMicrophoneSensitivity(loadMicLevel());
     initializeSensitivitySlider(setMicLevel);
+    setState('noiseCancellation', loadNoiseCancellation());
+    initializeNoiseCancellationToggle(saveNoiseCancellation);
     initializeSettings();
 
     updateUI();
@@ -87,19 +91,13 @@ function joinRejectedMessage(reason, maxRoomSize) {
 
 async function joinRoom() {
     try {
+        const noiseCancellation = getSharedState().noiseCancellation;
         const micStream = await navigator.mediaDevices.getUserMedia({
-            audio: {
-                echoCancellation: true,
-                noiseSuppression: true,
-                autoGainControl: false, // gain is controlled by the mic slider
-                sampleRate: { ideal: 48000 },
-                latency: 0.01,
-                channelCount: { ideal: 1 }
-            },
+            audio: micAudioConstraints({ noiseCancellation }),
             video: false
         });
 
-        await setupAudioProcessing(micStream);
+        await setupAudioProcessing(micStream, { noiseCancellation });
         const { socket, roomId, userId, localStream, serverDown } = getSharedState();
         startSpeakingDetector('self', localStream);
 

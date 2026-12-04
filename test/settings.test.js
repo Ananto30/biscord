@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-const { loadMicLevel, saveMicLevel } = await import('../public/settings.js');
+const { loadMicLevel, saveMicLevel, loadNoiseCancellation, saveNoiseCancellation } = await import(
+    '../public/settings.js'
+);
 
 // Stand-in for window.localStorage
 const fakeStorage = (initial = {}) => {
@@ -64,5 +66,39 @@ describe('mic level settings', () => {
         } finally {
             delete globalThis.localStorage;
         }
+    });
+});
+
+describe('noise cancellation setting', () => {
+    it('is on by default', () => {
+        assert.equal(loadNoiseCancellation(fakeStorage()), true);
+    });
+
+    it('keeps the choice across a reload', () => {
+        const storage = fakeStorage();
+
+        saveNoiseCancellation(false, storage);
+        assert.equal(loadNoiseCancellation(storage), false);
+
+        saveNoiseCancellation(true, storage);
+        assert.equal(loadNoiseCancellation(storage), true);
+    });
+
+    it('falls back to on when the stored value is not recognised', () => {
+        assert.equal(loadNoiseCancellation(fakeStorage({ noise_cancellation: 'maybe' })), true);
+    });
+
+    it('falls back to on when storage is unavailable', () => {
+        const broken = {
+            getItem: () => {
+                throw new Error('denied');
+            },
+            setItem: () => {
+                throw new Error('denied');
+            }
+        };
+
+        assert.equal(loadNoiseCancellation(broken), true);
+        assert.doesNotThrow(() => saveNoiseCancellation(false, broken));
     });
 });

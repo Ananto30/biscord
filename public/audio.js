@@ -1,4 +1,5 @@
 // Microphone processing and speaking detection
+import { createRnnoiseNode } from './noise-cancellation.js';
 import { getSharedState, getState, setState } from './shared-state.js';
 import { updateParticipantsList } from './ui.js';
 
@@ -11,17 +12,24 @@ const SELF_THRESHOLD = 8;
 const PEER_THRESHOLD = 12;
 
 // Run the mic through a light voice chain and store the result as `localStream`.
-// Hum and noise removal is left to the browser's noiseSuppression.
-export async function setupAudioProcessing(micStream) {
+// With `noiseCancellation` the mic first goes through RNNoise. If that can't run, the browser's own noiseSuppression
+// (switched off when the mic was opened) is turned back on, so the user is never left without any.
+export async function setupAudioProcessing(micStream, { noiseCancellation = false } = {}) {
     // Match the mic's rate (48 kHz, Opus's native rate, when requested): Firefox refuses mismatched rates
     const sampleRate = micStream.getAudioTracks()[0].getSettings().sampleRate;
     const audioContext = new AudioContext({ sampleRate, latencyHint: 'interactive' });
     const gainNode = new GainNode(audioContext, { gain: getState('microphoneSensitivity') });
     const destination = audioContext.createMediaStreamDestination();
 
-    // Microphone -> high-pass (rumble) -> presence boost -> air boost -> compressor -> gain
+    const noiseNode = noiseCancellation ? await createRnnoiseNode(audioContext) : null;
+    if (noiseCancellation && !noiseNode) {
+        await micStream.getAudioTracks()[0].applyConstraints({ noiseSuppression: true }).catch(() => {});
+    }
+
+    // Microphone -> noise cancellation -> high-pass (rumble) -> presence boost -> air boost -> compressor -> gain
     [
         audioContext.createMediaStreamSource(micStream),
+        ...(noiseNode ? [noiseNode] : []),
         new BiquadFilterNode(audioContext, { type: 'highpass', frequency: 80, Q: 0.7 }),
         new BiquadFilterNode(audioContext, { type: 'peaking', frequency: 2500, Q: 1.5, gain: 4 }),
         new BiquadFilterNode(audioContext, { type: 'highshelf', frequency: 4000, gain: 2 }),
@@ -33,14 +41,16 @@ export async function setupAudioProcessing(micStream) {
     setState('micStream', micStream);
     setState('audioContext', audioContext);
     setState('gainNode', gainNode);
+    setState('noiseNode', noiseNode);
     setState('localStream', destination.stream);
 }
 
 // Release the microphone, audio graph and speaking detectors
 export function stopAudioProcessing() {
-    const { micStream, audioContext, voiceActivityDetectors } = getSharedState();
+    const { micStream, audioContext, noiseNode, voiceActivityDetectors } = getSharedState();
 
     Object.keys(voiceActivityDetectors).forEach(stopSpeakingDetector);
+    noiseNode?.destroy();
     micStream?.getTracks().forEach((track) => track.stop());
     audioContext?.close();
 
@@ -48,6 +58,7 @@ export function stopAudioProcessing() {
     setState('localStream', null);
     setState('audioContext', null);
     setState('gainNode', null);
+    setState('noiseNode', null);
     setState('isMuted', false);
 }
 

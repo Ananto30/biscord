@@ -20,3 +20,22 @@ export function saveMicLevel(value, storage) {
         // Storage unavailable (e.g. private mode): the level still applies for this session
     }
 }
+
+const NOISE_CANCELLATION_KEY = 'noise_cancellation';
+
+// On unless the user switched it off
+export function loadNoiseCancellation(storage) {
+    try {
+        return (storage ?? localStorage).getItem(NOISE_CANCELLATION_KEY) !== 'off';
+    } catch {
+        return true;
+    }
+}
+
+export function saveNoiseCancellation(enabled, storage) {
+    try {
+        (storage ?? localStorage).setItem(NOISE_CANCELLATION_KEY, enabled ? 'on' : 'off');
+    } catch {
+        // Storage unavailable (e.g. private mode): the choice still applies for this session
+    }
+}

@@ -22,6 +22,7 @@ export function getDOMElements() {
         sendBtn: document.getElementById('send-btn'),
         sensitivitySlider: document.getElementById('sensitivity-slider'),
         sensitivityValue: document.getElementById('sensitivity-value'),
+        noiseCancellationToggle: document.getElementById('noise-cancellation-toggle'),
         settingsBtn: document.getElementById('settings-btn'),
         settingsModal: document.getElementById('settings-modal'),
         settingsCloseBtn: document.getElementById('settings-close-btn'),
@@ -278,6 +279,17 @@ export function initializeSensitivitySlider(setMicrophoneSensitivity) {
         const value = parseFloat(e.target.value);
         setMicrophoneSensitivity(value);
         sensitivityValue.textContent = value.toFixed(1) + 'x';
+    });
+}
+
+// The toggle applies the next time the mic is opened (joining a room), so the saved choice is all it changes
+export function initializeNoiseCancellationToggle(saveNoiseCancellation) {
+    const { noiseCancellationToggle } = getDOMElements();
+    noiseCancellationToggle.checked = getState('noiseCancellation');
+
+    noiseCancellationToggle.addEventListener('change', (e) => {
+        setState('noiseCancellation', e.target.checked);
+        saveNoiseCancellation(e.target.checked);
     });
 }
 

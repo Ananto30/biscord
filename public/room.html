@@ -280,6 +280,12 @@
                     <input type="range" id="sensitivity-slider" class="slider" min="0" max="2" step="0.1" value="1.5">
                     <span id="sensitivity-value" class="font-mono mic-value">1.5x</span>
                 </div>
+                <div class="mic-row">
+                    <label for="noise-cancellation-toggle">Noise cancellation</label>
+                    <input type="checkbox" id="noise-cancellation-toggle" class="noise-toggle" checked
+                        aria-describedby="noise-cancellation-hint">
+                </div>
+                <p class="mic-hint" id="noise-cancellation-hint">Removes keyboard, fan and background noise from your mic. Takes effect next time you join.</p>
                 <h3 class="details-title">Connection details</h3>
                 <dl class="details-list font-mono" id="connection-details"></dl>
                 <button id="settings-close-btn" class="btn btn-close">Close</button>

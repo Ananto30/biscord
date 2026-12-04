@@ -10,6 +10,8 @@ const state = {
     localStream: null, // processed stream sent to peers
     audioContext: null,
     gainNode: null,
+    noiseNode: null, // RNNoise worklet, when noise cancellation is running
+    noiseCancellation: true,
     microphoneSensitivity: 1.5,
     peerConnections: {},
     reconnectionTimers: {},
