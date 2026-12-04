@@ -7,6 +7,8 @@ const state = {
     serverDown: false, // the socket lost the server and is trying to get back
     isMuted: false,
     micStream: null, // raw microphone stream
+    micSource: null, // audio graph node reading micStream
+    micEntry: null, // first node after micSource, where a replacement microphone plugs in
     localStream: null, // processed stream sent to peers
     audioContext: null,
     gainNode: null,

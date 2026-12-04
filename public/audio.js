@@ -27,8 +27,8 @@ export async function setupAudioProcessing(micStream, { noiseCancellation = fals
     }
 
     // Microphone -> noise cancellation -> high-pass (rumble) -> presence boost -> air boost -> compressor -> gain
-    [
-        audioContext.createMediaStreamSource(micStream),
+    const micSource = audioContext.createMediaStreamSource(micStream);
+    const chain = [
         ...(noiseNode ? [noiseNode] : []),
         new BiquadFilterNode(audioContext, { type: 'highpass', frequency: 80, Q: 0.7 }),
         new BiquadFilterNode(audioContext, { type: 'peaking', frequency: 2500, Q: 1.5, gain: 4 }),
@@ -36,13 +36,31 @@ export async function setupAudioProcessing(micStream, { noiseCancellation = fals
         new DynamicsCompressorNode(audioContext, { threshold: -24, knee: 30, ratio: 3, attack: 0.008, release: 0.4 }),
         gainNode,
         destination
-    ].reduce((from, to) => from.connect(to));
+    ];
+    micSource.connect(chain[0]);
+    chain.reduce((from, to) => from.connect(to));
 
     setState('micStream', micStream);
+    setState('micSource', micSource);
+    setState('micEntry', chain[0]);
     setState('audioContext', audioContext);
     setState('gainNode', gainNode);
     setState('noiseNode', noiseNode);
     setState('localStream', destination.stream);
+}
+
+// Swap in a freshly opened microphone stream without touching the rest of the graph, so peers keep receiving the
+// same outgoing track (and its mute state). Used when the browser ended or silenced the old microphone.
+export function replaceMicrophone(newStream) {
+    const { audioContext, micStream, micSource, micEntry } = getSharedState();
+    const source = audioContext.createMediaStreamSource(newStream);
+    source.connect(micEntry);
+
+    micSource.disconnect();
+    micStream.getTracks().forEach((track) => track.stop());
+
+    setState('micStream', newStream);
+    setState('micSource', source);
 }
 
 // Release the microphone, audio graph and speaking detectors
@@ -55,6 +73,8 @@ export function stopAudioProcessing() {
     audioContext?.close();
 
     setState('micStream', null);
+    setState('micSource', null);
+    setState('micEntry', null);
     setState('localStream', null);
     setState('audioContext', null);
     setState('gainNode', null);

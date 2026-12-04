@@ -21,6 +21,7 @@ const CONNECT_TIMEOUT_MS = 15000;
 const connectTimeouts = {}; // userId -> timer that reports failure if the peer never connects
 const hasConnected = new Set(); // peers that were connected at least once
 const restartTried = new Set(); // peers whose ICE restart was already tried since they last connected
+const peerAudio = new Map(); // userId -> <audio> element playing that peer
 
 // Why this browser can't do direct voice chat, or null if it can
 export function getUnsupportedReason() {
@@ -146,6 +147,7 @@ export function createPeerConnection(userId, isInitiator) {
         const audio = new Audio();
         audio.srcObject = streams[0];
         audio.play().catch((error) => console.error('Error playing audio from', userId, ':', error));
+        peerAudio.set(userId, audio);
 
         startSpeakingDetector(userId, streams[0]);
     };
@@ -211,8 +213,24 @@ function attemptReconnection(userId) {
     });
 }
 
+// The page was in the background, where browsers pause playback and let connections go stale.
+// Start playing paused peers again and don't wait out the usual delay before repairing a connection that dropped.
+export function recoverPeerConnections() {
+    peerAudio.forEach((audio, userId) => {
+        if (audio.paused) audio.play().catch((error) => console.error('Error resuming audio from', userId, ':', error));
+    });
+
+    for (const [userId, pc] of Object.entries(getSharedState().peerConnections)) {
+        const dropped = pc.connectionState === 'disconnected' || pc.connectionState === 'failed';
+        if (dropped && hasConnected.has(userId)) attemptReconnection(userId);
+    }
+}
+
 export function cleanupPeerConnection(userId) {
     const { peerConnections, pendingIceCandidates, failedPeers } = getSharedState();
+
+    peerAudio.get(userId)?.pause();
+    peerAudio.delete(userId);
 
     peerConnections[userId]?.close();
     delete peerConnections[userId];

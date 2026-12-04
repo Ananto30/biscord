@@ -1,10 +1,12 @@
 // Main application entry point
 import {
     setMicrophoneSensitivity,
+    replaceMicrophone,
     setupAudioProcessing,
     startSpeakingDetector,
     stopAudioProcessing
 } from './audio.js';
+import { createWakeLock, recoverFromBackground, setMediaSessionActive } from './background.js';
 import { clearChatMessages, sendMessage } from './chat.js';
 import { resetLatencyDisplay, startLatencyMonitoring, stopLatencyMonitoring } from './latency.js';
 import { watchConnection } from './reconnect.js';
@@ -23,7 +25,9 @@ import {
     updateUI
 } from './ui.js';
 import { getUserId } from './user-id.js';
-import { cleanupPeerConnection, getUnsupportedReason } from './webrtc.js';
+import { cleanupPeerConnection, getUnsupportedReason, recoverPeerConnections } from './webrtc.js';
+
+const wakeLock = createWakeLock();
 
 function setMicLevel(value) {
     setMicrophoneSensitivity(value);
@@ -72,6 +76,7 @@ function initializeApp() {
             toggleMute();
         }
     });
+    document.addEventListener('visibilitychange', handlePageVisible);
     setMicrophoneSensitivity(loadMicLevel());
     initializeSensitivitySlider(setMicLevel);
     setState('noiseCancellation', loadNoiseCancellation());
@@ -109,12 +114,52 @@ async function joinRoom() {
         }
 
         setState('isConnected', true);
+        wakeLock.hold();
+        setMediaSessionActive(true);
         updateUI();
     } catch (error) {
         console.error('Error joining room:', error);
         stopAudioProcessing();
         alert('Could not start voice chat. Please grant microphone permission and try again.');
     }
+}
+
+// A phone that turns its screen off hides the page, and the browser may then pause the audio, end the microphone and
+// let the connections go stale. Put it all back once the user returns.
+async function handlePageVisible() {
+    if (document.visibilityState !== 'visible') return;
+
+    const { isConnected, socket } = getSharedState();
+    if (!isConnected) return;
+
+    await wakeLock.reacquire();
+    await recoverFromBackground({
+        audioContext: getSharedState().audioContext,
+        micTrack: getSharedState().micStream?.getAudioTracks()[0],
+        reconnectSocket: () => {
+            if (!socket.connected) socket.connect();
+        },
+        replaceMic: reopenMicrophone,
+        // With the server gone the whole room is rejoined on reconnect, so there is nothing to repair yet
+        recoverPeers: () => {
+            if (!getSharedState().serverDown) recoverPeerConnections();
+        }
+    });
+}
+
+async function reopenMicrophone() {
+    const noiseCancellation = getSharedState().noiseCancellation;
+    const stream = await navigator.mediaDevices.getUserMedia({
+        audio: micAudioConstraints({ noiseCancellation }),
+        video: false
+    });
+
+    // Left the room while the microphone was opening
+    if (!getSharedState().isConnected) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+    }
+    replaceMicrophone(stream);
 }
 
 // Forget the room we were in: every peer connection, plus the per-peer state keyed by socket id
@@ -132,6 +177,8 @@ function leaveRoom() {
     socket.emit('leave-room');
     stopLatencyMonitoring();
     clearChatMessages();
+    wakeLock.release();
+    setMediaSessionActive(false);
 
     setState('isConnected', false);
     updateUI();
