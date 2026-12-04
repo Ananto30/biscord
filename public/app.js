@@ -94,13 +94,17 @@ function joinRejectedMessage(reason, maxRoomSize) {
     return 'Could not join this room.';
 }
 
+function openMicrophone() {
+    return navigator.mediaDevices.getUserMedia({
+        audio: micAudioConstraints({ noiseCancellation: getSharedState().noiseCancellation }),
+        video: false
+    });
+}
+
 async function joinRoom() {
     try {
         const noiseCancellation = getSharedState().noiseCancellation;
-        const micStream = await navigator.mediaDevices.getUserMedia({
-            audio: micAudioConstraints({ noiseCancellation }),
-            video: false
-        });
+        const micStream = await openMicrophone();
 
         await setupAudioProcessing(micStream, { noiseCancellation });
         const { socket, roomId, userId, localStream, serverDown } = getSharedState();
@@ -148,11 +152,7 @@ async function handlePageVisible() {
 }
 
 async function reopenMicrophone() {
-    const noiseCancellation = getSharedState().noiseCancellation;
-    const stream = await navigator.mediaDevices.getUserMedia({
-        audio: micAudioConstraints({ noiseCancellation }),
-        video: false
-    });
+    const stream = await openMicrophone();
 
     // Left the room while the microphone was opening
     if (!getSharedState().isConnected) {
