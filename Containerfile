@@ -15,7 +15,7 @@ COPY public ./public
 ENV NODE_ENV=production
 USER node
 
-EXPOSE 3001
+EXPOSE 3456
 
 # No HEALTHCHECK here: it is not part of the OCI image format and is dropped by Podman/Buildah.
 # The health check is defined in compose.yaml instead.

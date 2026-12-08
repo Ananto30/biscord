@@ -7,16 +7,16 @@ services:
     container_name: biscord-app
     restart: unless-stopped
     ports:
-      - "3001:3001"
+      - "3456:3456"
     # Optional: the analytics dashboard stays disabled unless ADMIN_USERNAME / ADMIN_PASSWORD / JWT_SECRET
     # are set. Chat-only deployments can delete this block.
     env_file:
       - path: ./.env
         required: false
     environment:
-      - PORT=3001
+      - PORT=3456
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || 3001) + '/api/room/healthcheck').then(r => process.exit(r.status === 404 ? 0 : 1)).catch(() => process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || 3456) + '/api/room/healthcheck').then(r => process.exit(r.status === 404 ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 30s
       timeout: 5s
       start_period: 10s

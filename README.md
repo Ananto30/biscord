@@ -26,7 +26,7 @@ cd biscord
 docker compose up -d
 ```
 
-The server starts on `http://localhost:3001`. No configuration is needed: with no admin credentials the analytics dashboard is simply turned off. To change anything, copy `.env.example` to `.env` and edit it (see [Configuration](#configuration)).
+The server starts on `http://localhost:3456`. No configuration is needed: with no admin credentials the analytics dashboard is simply turned off. To change anything, copy `.env.example` to `.env` and edit it (see [Configuration](#configuration)).
 
 The container runs as an unprivileged user and stores nothing on disk, so there is no volume to manage. Compose needs v2.24 or newer.
 
@@ -34,7 +34,7 @@ Without Compose, build and run the image directly:
 
 ```bash
 docker build -f Containerfile -t biscord .
-docker run -d --name biscord-app -p 3001:3001 biscord
+docker run -d --name biscord-app -p 3456:3456 biscord
 ```
 
 ```bash
@@ -63,7 +63,7 @@ All settings are environment variables and all are optional.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `PORT` | `3001` | Port to listen on |
+| `PORT` | `3456` | Port to listen on |
 | `HOST` | `0.0.0.0` | Interface to bind to |
 | `MAX_ROOM_SIZE` | `10` | Most people allowed in one room (at most `444`, because every player needs a unique name). Everyone connects to everyone directly, so cost grows quickly with room size. |
 | `TRUST_PROXY` | off | Set to `1` (or `true`, or a list of proxy IPs/CIDRs) when running behind a reverse proxy, so the real client IP is used for login rate limiting. Leave unset when exposed directly. |
@@ -76,7 +76,7 @@ Browsers only allow microphone access on HTTPS, so put Biscord behind a reverse 
 
 ```
 chat.example.com {
-    reverse_proxy localhost:3001
+    reverse_proxy localhost:3456
 }
 ```
 
@@ -84,7 +84,7 @@ Then set `TRUST_PROXY=1` in `.env`. With nginx, forward the upgrade headers:
 
 ```nginx
 location / {
-    proxy_pass http://127.0.0.1:3001;
+    proxy_pass http://127.0.0.1:3456;
     proxy_http_version 1.1;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection "upgrade";

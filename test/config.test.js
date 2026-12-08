@@ -13,7 +13,7 @@ describe('config', () => {
     it('runs with no environment and keeps analytics disabled', () => {
         const config = loadConfig({});
         assert.equal(config.analytics, null);
-        assert.equal(config.port, 3001);
+        assert.equal(config.port, 3456);
         assert.equal(config.trustProxy, false);
         assert.equal(config.corsOrigins, false);
     });

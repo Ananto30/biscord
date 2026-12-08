@@ -14,7 +14,7 @@ export const DEFAULT_MAX_ROOM_SIZE = 10;
 export const MAX_ROOM_SIZE_LIMIT = 444;
 
 function parsePort(value) {
-    if (value === undefined || value === '') return 3001;
+    if (value === undefined || value === '') return 3456;
     const port = Number(value);
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
         throw new Error(`PORT must be an integer between 1 and 65535, got "${value}".`);
